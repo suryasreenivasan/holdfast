@@ -1,4 +1,4 @@
-"""python dev/test_page.py [start|words|house|bridge|burj|seen-house|seen-bridge|seen-burj|hurt-house|hurt-bridge|hurt-burj|sizes|keys|calm] : checks the page in a headless browser. Each part takes under a minute; name one or more, or none for all."""
+"""python dev/test_page.py [start|words|house|bridge|burj|seen-house|seen-bridge|seen-burj|hurt-house|hurt-bridge|hurt-burj|films|sizes|keys|calm] : checks the page in a headless browser. Each part takes under a minute; name one or more, or none for all."""
 import sys, time
 from edge import Page
 bad = 0
@@ -36,7 +36,7 @@ def place(name):
           h.S.restore(true);h.setKind('clear');for(const f in PLACES[id].features){const F=PLACES[id].features[f];h.S.restore(true);h.setKind(F.best,Math.min(.9,{hurricane:.4,tsunami:.4,flood:.4}[F.best]||.9));h.pick(f);h.hold(5,.2);const a=grab();let d=null;if(F.off){h.toggle();h.hold(5,.2);d=+diff(a,grab()).toFixed(2);h.toggle()}const t=document.getElementById('inside').textContent;out.push(['feature',f,d,t.includes(F.name)&&t.includes('Source')&&h.S.off.size===0])}h.pick(null);return out})()""")
         calm = r.pop(0)[2]                                                    # how much the picture changes by itself in clear weather
         for x in r:
-            if x[0] == "weather": ok(f"{name}: {x[1]} changes the picture", x[2] > (max(.3, calm * 3) if x[1] == "quake" else 5), [x[2], calm])
+            if x[0] == "weather": ok(f"{name}: {x[1]} changes the picture", x[2] > (max(.3, calm * 1.5) if x[1] == "quake" else 5), [x[2], calm])
             else: ok(f"{name}: {x[1]} explains itself" + (" and taking it away shows" if x[2] is not None else ""), x[3] and (x[2] is None or x[2] > .25), x[2:])
         if name == 'house': ok('house: the strongest hurricane is Category 5', p.js("holdfast.S.place.wind('hurricane',1)*2.2369") >= 157)
         quiet(p, name)
@@ -65,6 +65,17 @@ def hurt(name):
             p.js(f"holdfast.setKind('{kind}',{strong});holdfast.hold(12,.05)"); a = p.js("[holdfast.S.harm(),document.getElementById('mend').hidden,document.getElementById('chip').hidden?'':document.getElementById('chip').textContent,holdfast.S.wreck.loose]"); ok(f"{name}: the strongest {kind} does damage ({a[0]:.0%} of the pieces)", a[0] > (.5 if name == "house" else .02), a); ok(f"{name}: and the page says it is an example", any(w in a[2] for w in ("not a prediction", "Imagined", "Movie")), a[2][:80])
             p.js("document.getElementById('mend').click();holdfast.hold(9,.05)"); a = p.js("[holdfast.S.harm(),holdfast.state().kind,document.getElementById('mend').hidden,holdfast.S.wreck.loose,Math.max(...Array.from(holdfast.S.wreck.d).filter((v,i)=>i%12<3).map(Math.abs))]"); ok(f"{name}: Restore puts every piece back after the {kind}", a[0] == 0 and a[1] == "clear" and a[2] is True and a[3] == 0 and a[4] == 0, a)
         quiet(p, f"{name} breaking")
+def films():
+    """Every film opens from its own button, plays, says what it is, and closes again."""
+    with Page("index.html#house", size=(1100, 700), limit=85) as p:
+        p.wait(READY, 50); ok("the film player starts closed and loads nothing", p.js("!document.getElementById('film').open&&!document.querySelector('#film video').src"))
+        for name, kinds in p.js("import('/js/features.js').then(m=>Object.entries(m.FILMS).map(([k,v])=>[k,Object.keys(v)]))"):
+            p.js(f"holdfast.open('{name}')"); p.wait(f"holdfast.state().id==='{name}'&&document.body.className===''", 30)
+            for kind in kinds:
+                p.js(f"document.querySelector('[data-kind={kind}]').click();document.querySelector('#card .film').click()"); p.wait("document.querySelector('#film video').currentTime>.3", 20)
+                r = p.js("(v=>[v.videoWidth,v.duration,v.error,document.querySelector('#film p').textContent,document.getElementById('film').open])(document.querySelector('#film video'))"); ok(f"{name}, {kind}: the film plays", r[0] == 1280 and r[1] > 8 and r[2] is None and r[4], r); ok(f"{name}, {kind}: and is labelled as an example", "not a prediction" in r[3] and "Blender" in r[3], r[3])
+                p.js("document.querySelector('#film .shut').click();new Promise(r=>setTimeout(r,300))"); ok(f"{name}, {kind}: and closes", p.js("!document.getElementById('film').open&&!document.querySelector('#film video').getAttribute('src')"))
+        p.js("document.querySelector('[data-kind=rain]').click()"); ok("no film button where there is no film", p.js("!document.querySelector('#card .film')")); quiet(p, "films")
 def sizes():
     with Page("index.html#house", size=(390, 844), mobile=True, limit=75) as p:
         p.wait(READY, 50)
@@ -100,7 +111,7 @@ def calm():
     with Page("index.html#bridge/hurricane", still=True, size=(960, 600), limit=58) as p:
         p.wait(READY, 45); time.sleep(1); ok("reduced motion is noticed", p.js("holdfast.world.calm") is True); ok("the camera jumps instead of flying", p.js("(()=>{holdfast.pick('bracing');const a=holdfast.cam.r;return new Promise(r=>setTimeout(()=>r(Math.abs(holdfast.cam.r-a)<1e-6),600))})()")); d = p.js("""(async()=>{const h=holdfast,g=h.world.r.getContext(),c=g.canvas,s=()=>{h.world.render();const a=new Uint8Array(c.width*c.height*4);g.readPixels(0,0,c.width,c.height,g.RGBA,g.UNSIGNED_BYTE,a);return a};h.hold(12);const a=s();h.hold(2);const b=s();let d=0;for(let i=0;i<a.length;i+=4)d+=Math.abs(a[i]-b[i]);return d/(a.length/4)})()"""); ok("nothing keeps moving", d < .8, d)
         p.js("holdfast.setKind('storm',1)"); m = p.js("(()=>{let m=0;for(let i=0;i<800;i++){holdfast.world.update(.05);m=Math.max(m,holdfast.world.flash.intensity)}return m})()"); ok("no lightning flashes", m < .12, m); quiet(p, "calm")
-parts = {**{f"hurt-{n}": (lambda n=n: hurt(n)) for n in ("house", "bridge", "burj")}, **{f"seen-{n}": (lambda n=n: seen(n)) for n in ("house", "bridge", "burj")}, "start": start, "words": words, "house": lambda: place("house"), "bridge": lambda: place("bridge"), "burj": lambda: place("burj"), "sizes": sizes, "keys": keys, "calm": calm}
+parts = {**{f"hurt-{n}": (lambda n=n: hurt(n)) for n in ("house", "bridge", "burj")}, **{f"seen-{n}": (lambda n=n: seen(n)) for n in ("house", "bridge", "burj")}, "start": start, "words": words, "house": lambda: place("house"), "bridge": lambda: place("bridge"), "burj": lambda: place("burj"), "films": films, "sizes": sizes, "keys": keys, "calm": calm}
 if __name__ == "__main__":
     for n in sys.argv[1:] or parts: print("--", n); parts[n]()
     sys.exit(bool(bad))

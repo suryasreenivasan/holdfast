@@ -42,9 +42,11 @@ There is clear weather, wind, rain, hurricane, lightning, heat, snow and fog, an
 
 ## Films
 
-A Category 5 hurricane, rendered in Blender from the same model and the same physics as the page. It can also be watched on the page, and has no sound.
+Two of the house’s worst days, rendered in Blender from the same model and the same physics as the page. They can also be watched on the page, and have no sound.
 
-[![The roof of a house torn off in a hurricane](film/house-hurricane.jpg)](film/house-hurricane.mp4)
+| Category 5 hurricane | Very strong earthquake |
+| --- | --- |
+| [![The roof of a house torn off in a hurricane](film/house-hurricane.jpg)](film/house-hurricane.mp4) | [![A house collapsing in an earthquake](film/house-quake.jpg)](film/house-quake.mp4) |
 
 ## What is simplified
 
@@ -83,7 +85,7 @@ Then open http://127.0.0.1:8876. The checks need Python and Edge or Chrome, noth
 
 ```
 python dev/test_text.py        words, sources, links
-python dev/test_page.py        the page itself, in fourteen short parts
+python dev/test_page.py        the page itself, in fifteen short parts
 python dev/speed.py bridge     frame rate on this computer
 python dev/pictures.py         takes the pictures above again
 ```

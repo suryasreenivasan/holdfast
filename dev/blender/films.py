@@ -85,7 +85,7 @@ class HouseQuake(House):
     def frame(s, t, ts, eye, at): s.smoke(ts, eye, at, (.9, .15, -.5))
 class HouseWater(House):
     """Water 3 metres deep."""
-    seconds, lead, haze, wet, exposure, lens = 14, 3.0, .006, .35, .1, 28
+    seconds, lead, haze, wet, exposure, lens = 12, 2.6, .006, .35, .1, 28
     fog = (.50, .55, .58); sky = [(.36, .42, .47), (.20, .25, .31)]; light = 1.0; sun = (1.6, .25, (1, .95, .88), (.5, .8, .6)); clouds = .9; bend = 0; tone = (.66, .60, .50); dust_power = .55; dust_big = 1.0; dust_light = 1
     def wind(s, t): return np.array([1, 0, -4.]) * (1 + .3 * math.sin(t))
     def more(s, X):
@@ -98,7 +98,7 @@ class HouseWater(House):
         base = n.mix(f, n.mix(lay(.16, (1, .5, 1)), (.075, .050, .028), (.17, .120, .070)), n.ramp(lay(5, (1, 1, 1), 6), [(.34, (.24, .19, .13)), (.62, (.66, .61, .52))])); w = n.math("ADD", w, n.math("MULTIPLY", n.add("ShaderNodeSeparateColor", {0: f}).outputs[0], n.math("MULTIPLY", lay(4.5, (1, 1, 1), 7), 1.6))); b = n.bump(w, 1, .15); fr = n.add("ShaderNodeSeparateColor", {0: f}).outputs[0]; n.end(n.add("ShaderNodeBsdfPrincipled", {"Base Color": base, "Roughness": n.math("ADD", .09, n.math("MULTIPLY", fr, .7)), "Normal": b, "Specular IOR Level": .5}).outputs[0]); return m
     def level(s, x, z, t):
         front = 6.5 - 13 * (t - s.lead) + N1(x * .09 + 5, x * 0 + t * .4) * 5 + N2(x * .4, x * 0 + t) * 1.3; d = (z - front) / 6.5; b = np.where(d > 0, 1 - (1 - np.clip(d, 0, 1)) ** 3.2, 0); run = t * 6.5; h = 3.0 * (b + .16 * np.exp(-((d - .8) * 1.5) ** 2) * (d > 0)); h += b * (N1(x * .16, (z + run) * .15) * .42 + N2(x * .42, (z + run * 1.1) * .38) * .26 + N1(x * 1.1, (z + run * 1.2) * 1.0) * .12) + b * np.exp(-np.maximum(d, 0) * .8) * (N2(x * .75, (z + run * 1.3) * .8 + t) * .95 + N1(x * 2.1, (z + run * 1.4) * 2.2) * .42); return h, d
-    def camera(s, t): k = ease(t / 14); h = s.shake(t, .02 + .03 * ease((t - 2) / 1)); return lerp([.2, 2.6, .5], [2.5, 2.9, -9], k) + h, lerp([17.2, 6.0, 18.4], [14.4, 5.9, 10.5], k) + h
+    def camera(s, t): k = ease(t / 12); h = s.shake(t, .02 + .03 * ease((t - 2) / 1)); return lerp([.2, 2.6, .5], [2.5, 2.9, -9], k) + h, lerp([17.2, 6.0, 18.4], [14.4, 5.9, 10.5], k) + h
     def frame(s, t, ts, eye, at):
         h, d = s.level(s.gx, s.gz, t); s.water.put(np.c_[s.gx, np.where(h > .02, h, -.6), s.gz]); near = np.exp(-np.maximum(d, 0) * .55); hx = np.clip(1 - np.abs(s.gx) / 7.5, 0, 1) * np.clip(1 - np.abs(s.gz - 1.5) / 7, 0, 1); f = np.clip(near * .75 + .25 * (hx > .02) * min(1, max(0, ts) * .6) + N1(s.gx * .12, (s.gz + t * 6.5) * .05) * .22, 0, 1); c = np.c_[f, f, f, f * 0 + 1].astype(np.float32); s.water.me.attributes["tint"].data.foreach_set("color", c.ravel()); s.water.me.attributes["uv"].data.foreach_set("vector", np.c_[s.gx, s.gz + t * 6.5, s.gx * 0 + t * .25].astype(np.float32).ravel()); s.smoke(ts, eye, at, (0, 0, -4))
         g = (s.fp[:, 0] + t * .9 * (.7 + .6 * s.fp[:, 1])) % 1; x = s.fx; z0 = 6.5 - 13 * (t - s.lead) + N1(x * .09 + 5, x * 0 + t * .4) * 5 + N2(x * .4, x * 0 + t) * 1.3; z = z0 + .3 + 5 * s.fp[:, 2] - 2.4 * g; top, _ = s.level(x, z, t); r, u = s.face(eye, at); a = s.fp[:, 1] * 6 + g; q = (s.fs * (.45 + .9 * g))[:, None]; p = np.c_[x, np.maximum(top, .2) + 1.5 * g * s.fs - 1.6 * g * g, z]; far = np.clip((np.linalg.norm(p - eye, axis=1) - 3) / 4, 0, 1); s.crest.put(p, (r * np.cos(a)[:, None] + u * np.sin(a)[:, None]) * q, (u * np.cos(a)[:, None] - r * np.sin(a)[:, None]) * q, np.c_[np.tile([.74, .70, .62], (len(x), 1)), .55 * np.minimum(1, g * 8) * (1 - g) ** 1.3 * far * (z > -70)])
