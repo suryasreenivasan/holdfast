@@ -31,8 +31,11 @@ export class World {
   }
   /** Where we are: `place` gives the base sky, sun, shadows and the height map area. */
   setPlace(p) {
-    this.place = p; const s = this.sun; U.uSunDir.value.copy(p.sunDir).normalize(); const [cx, cy, cz, half, hy] = p.shadow; s.target.position.set(cx, cy, cz); s.position.copy(U.uSunDir.value).multiplyScalar(hy).add(s.target.position); const c = s.shadow.camera; c.left = -half; c.right = half; c.top = p.shadow[5] || half; c.bottom = -(p.shadow[5] || half); c.near = 1; c.far = hy * 2.2; c.updateProjectionMatrix(); s.shadow.bias = p.bias?.[0] ?? -.0003; s.shadow.normalBias = p.bias?.[1] ?? .03; s.shadow.radius = 1.6;
-    this.cam.near = p.near; this.cam.far = p.far; this.now = null; this.shade();
+    this.place = p; U.uSunDir.value.copy(p.sunDir).normalize(); this.focus(); this.cam.near = p.near; this.cam.far = p.far; this.now = null; }
+  /** Put the sharp shadows around one spot: [x, y, z] and half the width of the area, or nothing for the whole place. */
+  focus(at, box) {
+    const p = this.place, s = this.sun, [cx, cy, cz, half, hy, tall] = box ? [...at, box / 2, Math.max(box, p.shadow[4] * .25)] : p.shadow; s.target.position.set(cx, cy, cz); s.position.copy(U.uSunDir.value).multiplyScalar(hy).add(s.target.position); const c = s.shadow.camera; c.left = -half; c.right = half; c.top = tall || half; c.bottom = -(tall || half); c.near = 1; c.far = hy * 2.2; c.updateProjectionMatrix(); s.shadow.bias = box ? -.0004 : p.bias?.[0] ?? -.0003; s.shadow.normalBias = box ? box * .0012 : p.bias?.[1] ?? .03; s.shadow.radius = 1.6;
+    this.shade();
   }
   /** Draw the shadows again (only when something moved). */
   shade() { this.r.shadowMap.needsUpdate = true; }

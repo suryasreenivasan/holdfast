@@ -7,8 +7,9 @@ const T = {}, lap = n => { T[n] = Math.round(performance.now() - t0); }; lap('wo
 const look = (from, at) => { world.cam.position.set(...from); world.cam.lookAt(...at); world.cam.updateMatrixWorld(); }; look(S.home.from, S.home.at);
 // `run` lets time pass without re-baking the light of the sky at every step, then bakes it once
 const bake = world.sky.bake.bind(world.sky), run = (sec, dt = .1) => { world.sky.bake = () => {}; for (let i = 0; i < sec / dt; i++) { world.update(dt); S.update(dt, world.t); } world.sky.bake = bake; bake(world.scene); };
+const go = id => { const v = S.views[id]; S.show(id); look(v.from, v.at); world.focus(v.at, v.box); S.update(.05, world.t); };
 const px = new Uint8Array(4), gl = world.r.getContext(), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
 const draw = () => { world.render(); sync(); };
 const bench = (n = 20) => { draw(); const a = performance.now(); for (let i = 0; i < n; i++) { world.update(.016); S.update(.016, world.t); world.render(); } sync(); return +((performance.now() - a) / n).toFixed(1); };
-run(1); draw(); lap('drawn'); Object.assign(window, { world, S, U, V3, look, run, draw, bench, T, built: Math.round(performance.now() - t0) }); document.body.dataset.ready = 1;
+world.focus(); run(1); draw(); lap('drawn'); Object.assign(window, { world, S, U, V3, look, run, go, draw, bench, T, built: Math.round(performance.now() - t0) }); document.body.dataset.ready = 1;
 </script>
