@@ -63,9 +63,13 @@ Short films, rendered in Blender from the same models and the same physics as th
 | --- | --- | --- |
 | [![The road of the Golden Gate Bridge breaking up in a storm](film/bridge-hurricane.jpg)](film/bridge-hurricane.mp4) | [![The road of the Golden Gate Bridge falling beside a tower](film/bridge-quake.jpg)](film/bridge-quake.mp4) | [![A giant green wave reaching the Golden Gate Bridge](film/bridge-tsunami.jpg)](film/bridge-tsunami.mp4) |
 
-| Burj Khalifa, a very strong earthquake | Tower of Pisa, magnitude 9.5 |
+| Burj Khalifa, a very strong earthquake | Eiffel Tower, magnitude 9.5 |
 | --- | --- |
-| [![Glass and slabs falling from the Burj Khalifa](film/burj-quake.jpg)](film/burj-quake.mp4) | [![The Tower of Pisa coming apart](film/pisa-quake.jpg)](film/pisa-quake.mp4) |
+| [![Glass and slabs falling from the Burj Khalifa](film/burj-quake.jpg)](film/burj-quake.mp4) | [![The top of the Eiffel Tower breaking off](film/eiffel-quake.jpg)](film/eiffel-quake.mp4) |
+
+| Tower of Pisa, magnitude 9.5 | Great Pyramid, magnitude 9.5 |
+| --- | --- |
+| [![The Tower of Pisa coming apart](film/pisa-quake.jpg)](film/pisa-quake.mp4) | [![Stones and dust sliding down the Great Pyramid](film/pyramid-quake.jpg)](film/pyramid-quake.mp4) |
 
 ## What is simplified
 

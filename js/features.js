@@ -254,7 +254,9 @@ export const FILMS = {
   bridge: { hurricane: ['bridge-hurricane', 'An imagined Category 5 hurricane, far beyond the 100 mph the bridge is designed for, shakes the road loose.', .87], quake: ['bridge-quake', 'An imagined magnitude 9.5. The road knocks against the towers and falls into the water, starting beside them.', .92],
     tsunami: ['bridge-tsunami', 'The 76 m (250 ft) wave of a disaster film tears the road off the bridge. It can’t really happen here.', .95] },
   burj: { quake: ['burj-quake', 'An imagined earthquake, far stronger than Dubai expects, breaks the spire, the glass and parts of the outside.', .92] },
+  eiffel: { quake: ['eiffel-quake', 'An imagined magnitude 9.5, far beyond anything expected in Paris, breaks the top off the tower.', .92] },
   pisa: { quake: ['pisa-quake', 'An imagined magnitude 9.5, far beyond the earthquakes this tower has come through, brings it down.', .92] },
+  pyramid: { quake: ['pyramid-quake', 'An imagined magnitude 9.5 shakes loose the top and some outer blocks. A much weaker one really did bring stones down in 1992.', .92] },
 };
 /** Sources used on the page outside the explanations. */
 export const EXTRA = { house: ['nhc', 'elcentro', 'usgs40', 'richter', 'biggest', 'flashflood'], bridge: ['nasa', 'ggpress', 'elcentro', 'usgs40', 'ggphase3', 'mega'], burj: ['ecmwf', 'elcentro', 'usgs40'], eiffel: ['nhc', 'efkey', 'paris1910', 'parisrisk', 'elcentro', 'usgs40'], pisa: ['nhc', 'arno', 'elcentro', 'usgs40'], pyramid: ['nhc', 'giza1992', 'nile', 'elcentro', 'usgs40'] };
