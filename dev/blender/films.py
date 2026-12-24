@@ -230,7 +230,7 @@ class Site(Film):
     def frame(s, t, ts, eye, at): s.smoke(ts, eye, at, s.drift)
     drift = (2, 0, -.6)
 class EiffelQuake(Site):
-    seconds, lead, haze, lens, shadow_size, samples = 16, 1.0, .00012, 29, .12, 12
+    seconds, lead, haze, lens, shadow_size, samples, exposure = 16, 1.0, .00010, 29, .12, 12, .30
     keys = {0: "lattice", 1: "", 2: "", 3: "", 4: "ground", 5: "", 6: "town", 7: "bark", 8: "leaf"}; tone = (.60, .54, .46); puff = 9; low = 12; quiet = ("rail", "kiosk"); drift = (4, 0, -1)
     def mat(s, key, n, r, uv, base, a):
         if key != "lattice": return Site.mat(s, key, n, r, uv, base, a)
@@ -242,7 +242,7 @@ class EiffelQuake(Site):
         lawn = n.math("MAXIMUM", mul(mul(mul(lt(ax, 43.5), gt(ax, 9)), mul(gt(y, 91), lt(y, 930))), band), mul(mul(gt(ax, 77), lt(ax, 151)), mul(mul(gt(y, -133), lt(y, 70)), gt(n.noise(r, .012, 2), .50)))); park = mul(lt(ax, 152), mul(gt(y, -150), lt(y, 940))); return n.mix(park, (.10, .10, .105), n.mix(lawn, grit, grass))
     def more(s, X):
         m = X["bpy"].data.materials.new("seine"); m.use_nodes = True; n = X["N"](m); r = n.attr("rest").outputs[1]; n.end(n.add("ShaderNodeBsdfPrincipled", {"Base Color": (.045, .065, .045, 1), "Roughness": .14, "Normal": n.bump(n.noise(r, .35, 5), .6, .25)}).outputs[0]); X["Body"](np.array([[-6000, -5.2, 312], [6000, -5.2, 312], [6000, -5.2, 178], [-6000, -5.2, 178.]]), np.array([0, 1, 2, 0, 2, 3]), m, nm="seine")
-    def camera(s, t): k = ease(t / 15); q = ease(t / .8) * (1 - ease((t - 9) / 4)); h = s.shake(t * 1.4, .9 * q); return lerp([-6, 176, 0], [6, 84, 0], ease((t - 3.5) / 7)) + h, lerp([236, 58, 430], [190, 40, 372], k) + h * .3
+    def camera(s, t): k = ease(t / 15); q = ease(t / .8) * (1 - ease((t - 9) / 4)); h = s.shake(t * 1.4, .9 * q); return lerp([-6, 170, 0], [6, 106, 0], ease((t - 3.5) / 7)) + h, lerp([236, 58, 430], [190, 40, 372], k) + h * .3
 class PisaQuake(Site):
     seconds, lead, haze, shadow_size, samples = 13, 1.0, .00022, .04, 12
     keys = {0: "marble", 1: "", 2: "ground", 3: "church", 4: "town", 5: "bark", 6: "leaf", 7: "leaf", 8: "earth"}; tone = (.80, .75, .66); puff = 2.6; low = 3; many = 3; quiet = ("stall",)
@@ -258,8 +258,8 @@ class PisaQuake(Site):
     drift = (1.6, 0, -.5)
     def camera(s, t): k = ease(t / 12); q = ease(t / .7) * (1 - ease((t - 8) / 3)); h = s.shake(t * 1.4, .16 * q); return lerp([1, 29, 0], [9, 15, 2], ease((t - 3) / 5)) + h, lerp([34, 7, 78], [44, 9, 68], k) + h * .4
 class PyramidQuake(Site):
-    seconds, lead, haze, shadow_size, samples = 15, 1.0, .00020, .12, 12
-    fog = (.80, .74, .64); sky = [(.50, .60, .74), (.16, .31, .57)]; sun = (3.8, .012, (1, .91, .78), (.62, .60, .60)); clouds = .25; dust_light = 1.05
+    seconds, lead, haze, shadow_size, samples, exposure = 15, 1.0, .00012, .12, 12, .02
+    fog = (.80, .74, .64); sky = [(.50, .60, .74), (.16, .31, .57)]; sun = (4.2, .012, (1, .90, .74), (-.42, .50, .76)); clouds = .25; dust_light = 1.05
     keys = {0: "", 1: "blocks", 2: "", 3: "ground", 4: "blocks", 5: "", 6: "town"}; tone = (.70, .58, .42); puff = 3.4; low = 2.5; many = 2; quiet = ("stall", "bus")
     def mat(s, key, n, r, uv, base, a):
         if key != "blocks": return Site.mat(s, key, n, r, uv, base, a)
@@ -267,7 +267,7 @@ class PyramidQuake(Site):
     def ground(s, n, r):
         x = n.add("ShaderNodeSeparateXYZ", {0: r}); y = n.math("ADD", x.outputs[1], 157); y = n.math("SUBTRACT", y, n.math("MULTIPLY", 9, n.math("SINE", n.math("MULTIPLY", x.outputs[0], .006)))); road = n.math("MULTIPLY", n.math("LESS_THAN", n.math("ABSOLUTE", y), 4.8), n.math("GREATER_THAN", x.outputs[0], -420)); return n.mix(road, s.dirty(n, n.ramp(n.noise(r, .02, 6), [(.3, (.42, .29, .155)), (.7, (.62, .44, .25))]), r, .86, 1.08, .5), (.13, .125, .12))
     drift = (2.2, 0, -.8)
-    def camera(s, t): k = ease(t / 14); q = ease(t / .8) * (1 - ease((t - 10) / 3)); h = s.shake(t * 1.4, .45 * q); return lerp([8, 92, 0], [26, 48, 20], ease((t - 4) / 7)) + h, lerp([176, 34, 196], [186, 24, 176], k) + h * .4
+    def camera(s, t): k = ease(t / 14); q = ease(t / .8) * (1 - ease((t - 10) / 3)); h = s.shake(t * 1.4, .45 * q); return lerp([4, 80, 0], [22, 66, 10], ease((t - 4) / 7)) + h, lerp([168, 30, 206], [178, 20, 184], k) + h * .4
 house_wind, house_quake, house_water = HouseWind(), HouseQuake(), HouseWater()
 bridge_water, bridge_wind, bridge_quake, burj_quake = BridgeWater(), BridgeWind(), BridgeQuake(), BurjQuake()
 eiffel_quake, pisa_quake, pyramid_quake = EiffelQuake(), PisaQuake(), PyramidQuake()

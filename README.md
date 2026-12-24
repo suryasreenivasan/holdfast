@@ -25,7 +25,7 @@ There is clear weather, wind, rain, hurricane, lightning, heat, snow and fog, an
 
 - **House, hurricane, all the way up.** At Category 5 the fence goes first, then the roof, the ceiling and the walls.
 - **House, earthquake.** The ground moves as it was recorded at El Centro, California, in 1940. The slider goes from 3 to 9.5 on the Richter scale. Chimneys fall first.
-- **Golden Gate Bridge, earthquake.** It stands up to 8.3, the strength its strengthening is designed for. Beyond that, the road falls. That part is imagined.
+- **Golden Gate Bridge, earthquake.** On this page it holds up to 8.3, which is what its earthquake work is designed for. Beyond that, the road falls. That part is imagined.
 - **Leaning Tower of Pisa, earthquake, Soft ground.** Put the tower on hard rock and it shakes much harder.
 - **Eiffel Tower, hurricane, Mostly holes.** Cover the open iron with sheets and the wind gets hold of it.
 - **Great Pyramid, earthquake, The missing white skin.** Put the smooth white stone back.
