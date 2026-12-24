@@ -15,7 +15,7 @@ class Film:
     def trim(s, key, P, I): return P, I
     def piece(s, q, key, P, ap): return ap
     def wind(s, t): return None
-    def setup(s, X): s.X = X; s.rnd = np.random.default_rng(9); s.events = []; s.puffs = X["Cards"](170, X["soft"]("dust", emit=s.dust_light), "dust"); s.scene(X)
+    def setup(s, X): s.X = X; s.rnd = np.random.default_rng(9); s.events = []; s.puffs = X["Cards"](420, X["soft"]("dust", emit=s.dust_light), "dust"); s.scene(X)
     def scene(s, X): pass
     def rain(s, n): r = s.rnd; s.rp = r.random((n, 3)); s.rv = r.uniform(.85, 1.15, n); s.drops = s.X["Cards"](n, s.X["soft"]("rain", False), "rain")
     def storm(s, t, eye, at):
@@ -29,7 +29,7 @@ class Film:
     def face(s, eye, at): f = (at - eye) / np.linalg.norm(at - eye); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); return r, np.cross(r, f)
     def smoke(s, ts, eye, at, drift=(0, 0, 0)):
         """Dust thrown up where pieces let go or land. An event: [when, middle, size, colour, strength]."""
-        r, u = s.face(eye, at); live = [e for e in s.events if 0 <= ts - e[0] < e[5]][-170:]; c, a, b, k = np.zeros((170, 3)), np.zeros((170, 3)), np.zeros((170, 3)), np.zeros((170, 4))
+        r, u = s.face(eye, at); live = [e for e in s.events if 0 <= ts - e[0] < e[5]][-420:]; c, a, b, k = np.zeros((420, 3)), np.zeros((420, 3)), np.zeros((420, 3)), np.zeros((420, 4))
         for i, (t0, p, size, tone, power, life) in enumerate(live):
             g = ts - t0; q = g / life; z = size * (.35 + 1.5 * math.sqrt(q)); an = hash((round(t0, 2), round(p[0], 2))) % 628 / 100 + g * .3; c[i] = p + np.array(drift) * max(0, g - .1) + [0, .5 * size * (1 - math.exp(-2 * g)), 0]; a[i] = (r * math.cos(an) + u * math.sin(an)) * z; b[i] = (u * math.cos(an) - r * math.sin(an)) * z; k[i] = (*tone, power * min(1, g * 9) * (1 - q) ** 1.5)
         s.puffs.put(c, a, b, k)
@@ -106,8 +106,8 @@ class HouseWater(House):
 # ---------- the Golden Gate Bridge ----------
 class BridgeWater(Film):
     """The 76 metre wave of a disaster film, seen from inside the bay."""
-    seconds, lead, haze, wet, exposure, lens = 11, 4.6, .00042, .1, .1, 30
-    near, far, fog = 1, 30000, (.56, .64, .70); sky = [(.38, .50, .64), (.16, .26, .42)]; light = .95; sun = (2.6, .03, (1, .94, .85), (-.35, .62, -.7)); clouds = .8; dust_light = 1.0; shadow_size = .3
+    seconds, lead, haze, wet, exposure, lens = 11, 4.6, .00016, .1, .1, 27
+    near, far, fog = 1, 30000, (.50, .58, .65); sky = [(.30, .42, .57), (.12, .21, .37)]; light = .75; sun = (3.6, .02, (1, .93, .82), (-.85, .50, -.35)); clouds = .8; dust_light = 1.0; shadow_size = .3
     def key(s, q, P): return {0: "steel", 1: "steel", 2: "road", 4: "rail", 5: "rail", 6: "steel", 7: "steel", 8: "steel", 10: "steel", 11: "concrete", 12: "steel", 13: "concrete", 14: "steel", 15: "", 16: "concrete", 17: "concrete", 18: "earth", 19: "earth", 20: "earth", 21: "earth", 22: ""}.get(q["i"])
     def earth(s, n, r): return n.ramp(n.math("ADD", n.math("MULTIPLY", n.noise(r, .004, 6), .55), n.math("MULTIPLY", n.noise(r, .05, 5), .45)), [(.36, (.035, .048, .020)), (.50, (.105, .090, .040)), (.64, (.21, .165, .085))])
     def scene(s, X):
@@ -115,19 +115,26 @@ class BridgeWater(Film):
         r = s.rnd
         for i, g in enumerate(G):
             if i and X["thr"][i] <= 2 and g in ("deck", "over", "span"):
-                for q in range(3): s.events.append([X["when"][i] + r.uniform(-.2, .5), C[i] + [r.uniform(-14, 14), r.uniform(-4, 5), r.uniform(2, 12)], r.uniform(9, 19), (.86, .90, .92), .75, r.uniform(2.2, 4)])
-        for q in range(90): x = r.uniform(-980, 980); s.events.append([r.uniform(-.6, 1.4), np.array([x, r.uniform(66, 84), r.uniform(4, 26)]), r.uniform(12, 26), (.90, .93, .95), .7, r.uniform(2.2, 4.2)])
+                for q in range(3): s.events.append([X["when"][i] + r.uniform(-.2, .7), C[i] + [r.uniform(-16, 16), r.uniform(-4, 9), r.uniform(-6, 12)], r.uniform(4, 15), (.86, .90, .92), .5, r.uniform(1.6, 3.4)])
+        for q in range(150): x = r.uniform(-980, 600); s.events.append([r.uniform(-.5, 1.4), np.array([x, r.uniform(66, 90), r.uniform(-4, 26)]), r.uniform(5, 17), (.90, .93, .95), .5, r.uniform(1.8, 3.6)])
         for tx in (-640, 640):
             for q in range(26): s.events.append([r.uniform(-1.4, 3.5), np.array([tx + r.uniform(-14, 14), r.uniform(30, 92), 24 + r.uniform(-6, 6)]), r.uniform(10, 20), (.90, .93, .95), .7, r.uniform(1.8, 3.4)])
-        s.events.sort(key=lambda e: e[0]); nx, nz = 300, 300; sq = lambda t, a: np.sign(t) * (a * np.abs(t) + (1 - a) * np.abs(t) ** 3); s.gx, s.gz = [v.ravel() for v in np.meshgrid(sq(np.linspace(-1, 1, nx), .16) * 7000 - 60, sq(np.linspace(1, -1, nz), .13) * 7000 - 60)]; j, i = np.meshgrid(np.arange(nz - 1), np.arange(nx - 1), indexing="ij"); a = (j * nx + i).ravel(); s.water = X["Body"](np.c_[s.gx, s.gx * 0, s.gz], np.stack([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], 1).ravel(), s.sea(X), np.c_[s.gx, s.gz], np.zeros((len(s.gx), 4)), nm="water")
+        m = 1500; s.fp = r.uniform(0, 1, (m, 4)); s.fx = r.uniform(-1150, 950, m); s.fs = r.uniform(4, 11, m); s.crest = X["Cards"](m, X["soft"]("mist"), "mist")
+        s.events.sort(key=lambda e: e[0]); nx, nz = 380, 400; sq = lambda t, a: np.sign(t) * (a * np.abs(t) + (1 - a) * np.abs(t) ** 3); s.gx, s.gz = [v.ravel() for v in np.meshgrid(sq(np.linspace(-1, 1, nx), .16) * 7000 - 150, sq(np.linspace(1, -1, nz), .13) * 7000 - 230)]; j, i = np.meshgrid(np.arange(nz - 1), np.arange(nx - 1), indexing="ij"); a = (j * nx + i).ravel(); s.water = X["Body"](np.c_[s.gx, s.gx * 0, s.gz], np.stack([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], 1).ravel(), s.sea(X), np.c_[s.gx, s.gz], np.zeros((len(s.gx), 4)), nm="water")
     def sea(s, X):
         m = X["bpy"].data.materials.new("sea"); m.use_nodes = True; n = X["N"](m); uv = n.attr("uv").outputs[1]; c = n.add("ShaderNodeSeparateColor", {0: n.attr("tint").outputs[0]}); lay = lambda sc, st, d=5: n.noise(uv, sc, d, st); w = n.math("ADD", n.math("MULTIPLY", lay(.045, (1, .6, 1)), 1), n.math("MULTIPLY", lay(.3, (1, .6, 1), 5), .22))
-        f = n.math("ADD", c.outputs[0], n.math("SUBTRACT", n.math("ADD", n.math("MULTIPLY", lay(.028, (1, .35, 1), 7), .6), n.math("MULTIPLY", lay(.16, (1, .5, 1), 6), .4)), .62)); f = n.ramp(f, [(.10, (0, 0, 0)), (.36, (1, 1, 1))]); base = n.mix(f, n.mix(c.outputs[1], (.010, .042, .050), (.045, .125, .120)), (.80, .85, .87)); fr = n.add("ShaderNodeSeparateColor", {0: f}).outputs[0]
+        f = n.math("ADD", c.outputs[0], n.math("MULTIPLY", 1.5, n.math("SUBTRACT", n.math("ADD", n.math("MULTIPLY", lay(.030, (1, .22, 1), 8), .55), n.math("MULTIPLY", lay(.13, (1, .45, 1), 8), .45)), .5))); f = n.ramp(f, [(.30, (0, 0, 0)), (.48, (.45, .45, .45)), (.78, (1, 1, 1))]); base = n.mix(f, n.mix(c.outputs[1], (.010, .042, .050), (.050, .165, .150)), (.80, .85, .87)); fr = n.add("ShaderNodeSeparateColor", {0: f}).outputs[0]
         n.end(n.add("ShaderNodeBsdfPrincipled", {"Base Color": base, "Roughness": n.math("ADD", .12, n.math("MULTIPLY", fr, .6)), "Normal": n.bump(w, 1, 3.2)}).outputs[0]); return m
+    def level(s, x, z, t):
+        """Height of the sea, and how far a point is into the wave: 0 at its foot, 1 at its top."""
+        front = -112 - 84 * (t - s.lead) + N1(x * .0052 + 3, x * 0 + t * .1) * 70 + N2(x * .019, x * 0 + t * .3) * 16; d = (z - front) / 142; q = np.clip(d, 0, 1); b = q * q * (3 - 2 * q); run = t * 34
+        h = 72 * b * (1 + .15 * np.exp(-((d - .95) * 2.3) ** 2)) + b * (N1(x * .017, (z + run) * .014) * 12 + N2(x * .05, (z + run) * .042) * 5 + N1(x * .13, (z + run) * .10) * 1.8) + (1 - b) * (N1(x * .03, (z + t * 6) * .035) * 1.3 + N2(x * .11, (z + t * 5) * .12) * .5); return h, d, front
     def frame(s, t, ts, eye, at):
-        x, z = s.gx, s.gz; front = -98 - 84 * (t - s.lead) + N1(x * .0052 + 3, x * 0 + t * .1) * 70 + N2(x * .022, x * 0 + t * .3) * 22; d = (z - front) / 212; b = np.where(d > 0, 1 - (1 - np.clip(d, 0, 1)) ** 3.2, 0); run = t * 34; h = 72 * (b + .17 * np.exp(-((d - .62) * 2.2) ** 2) * (d > 0)) + b * (N1(x * .017, (z + run) * .014) * 13 + N2(x * .05, (z + run) * .042) * 5) + (1 - b) * (N1(x * .03, (z + t * 6) * .035) * 1.3 + N2(x * .11, (z + t * 5) * .12) * .5)
-        f = np.where(d > 0, np.exp(-np.maximum(d - .55, 0) * 2.6) * .78, .03) + N1(x * .01, (z + run) * .005) * .25; g = np.clip(np.exp(-((d - .45) * 2.4) ** 2), 0, 1) * (d > 0); s.water.put(np.c_[x, h, z]); s.water.me.attributes["tint"].data.foreach_set("color", np.c_[np.clip(f, 0, 1), g, g, g * 0 + 1].astype(np.float32).ravel()); s.water.me.attributes["uv"].data.foreach_set("vector", np.c_[x, z + run, x * 0 + t * 1.5].astype(np.float32).ravel()); s.smoke(ts if t > s.lead else t - s.lead, eye, at, (0, 0, -30))
-    def camera(s, t): k = ease(t / 11); h = s.shake(t, .35 * ease((t - 4) / 1.5)); return lerp([140, 74, 40], [40, 92, 0], k) + h, lerp([-330, 128, -560], [-300, 150, -610], k) + h
+        x, z = s.gx, s.gz; run = t * 34; h, d, _ = s.level(x, z, t); on = d > 0
+        f = .16 + .62 * np.exp(-((d - .95) * 3.6) ** 2) + on * (.50 * np.exp(-(d * 7) ** 2) + .16) + (d > .95) * .22 * np.exp(-np.maximum(d - .95, 0) * .8) + N1(x * .012, (z + run) * .006) * .20; g = np.exp(-((d - .72) * 2.7) ** 2) * on; s.water.put(np.c_[x, h, z]); s.water.me.attributes["tint"].data.foreach_set("color", np.c_[np.clip(f, 0, 1), g, g, g * 0 + 1].astype(np.float32).ravel()); s.water.me.attributes["uv"].data.foreach_set("vector", np.c_[x, z + run, x * 0 + t * 1.5].astype(np.float32).ravel()); s.smoke(ts if t > s.lead else t - s.lead, eye, at, (0, 0, -30))
+        q = (s.fp[:, 0] + t * .55 * (.7 + .6 * s.fp[:, 1])) % 1; top = s.fp[:, 3] > .38; _, _, fr = s.level(s.fx, s.fx * 0, t); z = fr + np.where(top, 142 * (.72 + .34 * s.fp[:, 2]) - 26 * q, 2 + 16 * s.fp[:, 2] - 12 * q); y, _, _ = s.level(s.fx, z, t); r, u = s.face(eye, at); a = s.fp[:, 1] * 6 + q * .8; w = (s.fs * (.5 + 1.1 * q))[:, None]; p = np.c_[s.fx, y + s.fs * (.2 + np.where(top, 1.5, .7) * q) - 6 * q * q, z]; near = np.clip((np.linalg.norm(p - eye, axis=1) - 25) / 60, 0, 1)
+        s.crest.put(p, (r * np.cos(a)[:, None] + u * np.sin(a)[:, None]) * w, (u * np.cos(a)[:, None] - r * np.sin(a)[:, None]) * w, np.c_[np.tile([.90, .93, .95], (len(z), 1)), .42 * np.minimum(1, q * 7) * (1 - q) ** 1.3 * near])
+    def camera(s, t): k = ease(t / 11); h = s.shake(t, .35 * ease((t - 4) / 1.5)); return lerp([60, 78, 40], [-60, 84, 0], k) + h, lerp([-420, 112, -400], [-400, 138, -450], k) + h
 class BridgeWind(BridgeWater):
     """The road coming apart in a Category 5 hurricane."""
     seconds, lead, haze, wet, exposure, lens = 13, 1.0, .0011, .8, .35, 34
@@ -149,11 +156,11 @@ class BridgeWind(BridgeWater):
 # ---------- the Burj Khalifa ----------
 class BurjQuake(Film):
     """An imagined earthquake, far stronger than Dubai expects."""
-    seconds, lead, haze, exposure, lens = 15, 1.0, .00020, .05, 24
+    seconds, lead, haze, exposure, lens = 15, 1.0, .00018, .05, 30
     near, far, fog = 1, 30000, (.74, .74, .72); sky = [(.46, .58, .76), (.13, .27, .55)]; light = .8; sun = (3.6, .012, (1, .92, .80), (.62, .60, .50)); clouds = .35; dust_light = 1.0; shadow_size = .4
     def key(s, q, P): return {0: "tower", 1: "steel", 2: "earth", 3: "city", 4: "city", 5: "bark", 6: "leaf"}.get(q["i"])
     def earth(s, n, r): return n.ramp(n.math("ADD", n.math("MULTIPLY", n.noise(r, .0035, 6), .5), n.math("MULTIPLY", n.noise(r, .06, 5), .5)), [(.36, (.20, .165, .115)), (.52, (.40, .33, .235)), (.66, (.50, .43, .32))])
-    def city(s, n, r, base): x = n.add("ShaderNodeSeparateXYZ", {0: r}); v = n.add("ShaderNodeCombineXYZ", {0: n.math("ADD", x.outputs[0], x.outputs[1]), 1: x.outputs[2]}).outputs[0]; b = n.add("ShaderNodeTexBrick", {"Vector": v, "Color1": (.16, .19, .22, 1), "Color2": (.07, .09, .11, 1), "Mortar": (1, 1, 1, 1), "Scale": 1, "Mortar Size": .8, "Brick Width": 3.6, "Row Height": 3.6}, offset=0); return n.mix(1, base, b.outputs[0], "MULTIPLY")
+    def city(s, n, r, base): x = n.add("ShaderNodeSeparateXYZ", {0: r}); v = n.add("ShaderNodeCombineXYZ", {0: n.math("ADD", x.outputs[0], x.outputs[1]), 1: x.outputs[2]}).outputs[0]; b = n.add("ShaderNodeTexBrick", {"Vector": v, "Color1": (.36, .40, .44, 1), "Color2": (.17, .20, .23, 1), "Mortar": (1, 1, 1, 1), "Scale": 1, "Mortar Size": .55, "Brick Width": 4.4, "Row Height": 3.5}, offset=0); return n.mix(1, base, b.outputs[0], "MULTIPLY")
     def tower(s, n, r, uv):
         b = n.add("ShaderNodeTexBrick", {"Vector": uv, "Color1": (.10, .13, .16, 1), "Color2": (.16, .20, .24, 1), "Mortar": (.66, .67, .66, 1), "Scale": 1, "Mortar Size": .22, "Brick Width": 1.37, "Row Height": 3.25}, offset=0); hole = n.math("GREATER_THAN", n.noise(uv, .06, 1, (1, .45, 1)), .60); few = n.math("GREATER_THAN", n.add("ShaderNodeTexWhiteNoise", {0: n.add("ShaderNodeVectorMath", {0: uv, 1: (1.37, 3.25, 1)}, operation="SNAP").outputs[0]}).outputs[0], .42); s.hurt = n.add("ShaderNodeValue"); k = n.math("MULTIPLY", n.math("MULTIPLY", hole, few), s.hurt.outputs[0]); base = n.mix(k, b.outputs[0], (.010, .010, .012)); return base, n.math("ADD", n.math("ADD", .12, n.math("MULTIPLY", b.outputs[1], .25)), n.math("MULTIPLY", k, .6)), n.math("MULTIPLY", .55, n.math("SUBTRACT", 1, k)), None
     def scene(s, X):
@@ -167,6 +174,6 @@ class BurjQuake(Film):
         s.events.sort(key=lambda e: e[0]); m = 900; s.pw = r.uniform(.5, 7, m); a = r.uniform(0, 6.283, m); d = r.uniform(18, 40, m); s.pp = np.c_[np.cos(a) * d, r.uniform(40, 560, m), np.sin(a) * d]; s.pv = np.c_[np.cos(a) * r.uniform(2, 9, m), r.uniform(-1, 2, m), np.sin(a) * r.uniform(2, 9, m)]; s.panes = X["Cards"](m, X["soft"]("panes", False), "panes"); s.ps = r.uniform(.6, 1.3, m)
     def frame(s, t, ts, eye, at):
         s.hurt.outputs[0].default_value = ease((ts - .6) / 3.5); g = ts - s.pw; on = (g > 0) & (ts > 0); g = np.maximum(g, 0)[:, None]; p = s.pp + s.pv * (1 - np.exp(-g * .4)) / .4 + np.array([0, -1, 0]) * 38 * (g - (1 - np.exp(-g * .26)) / .26); p[:, 1] = np.maximum(p[:, 1], .4); an = (g[:, 0] * 5 + s.pw * 9); r, u = s.face(eye, at); c = np.cos(an)[:, None]; n = np.sin(an)[:, None]; b = .35 + .65 * np.abs(np.sin(an * 1.7)); s.panes.put(p, (r * c + u * n) * s.ps[:, None], (u * c - r * n) * (1.7 * s.ps * np.abs(np.cos(an * .8)))[:, None], np.c_[np.outer(b, [.80, .86, .92]), on * 1.0]); s.smoke(ts, eye, at, (5, 0, 1))
-    def camera(s, t): k = ease(t / 15); q = ease(t / 1.2) * (1 - ease((t - 9) / 3)); h = s.shake(t * 1.4, 1.5 * q); return lerp([0, 520, 0], [0, 250, 0], ease((t - 3) / 9)) + h, lerp([250, 190, 700], [210, 120, 620], k) + h * .3
+    def camera(s, t): k = ease(t / 15); q = ease(t / 1.2) * (1 - ease((t - 9) / 3)); h = s.shake(t * 1.4, 1.5 * q); return lerp([0, 625, 0], [0, 145, 0], ease((t - 5.5) / 7)) + h, lerp([190, 175, 500], [150, 85, 430], k) + h * .3
 house_wind, house_quake, house_water = HouseWind(), HouseQuake(), HouseWater()
 bridge_water, bridge_wind, burj_quake = BridgeWater(), BridgeWind(), BurjQuake()

@@ -81,7 +81,7 @@ class HouseQuake(House):
 class HouseWater(House):
     seconds = 14; LEVEL = 3.0
     MASS = dict(roof=30, groof=30, proof=30, gable=30, ceil=30, w=34, room=34, thing=26, fence=26, post=26, beam=26, rail=26, chimney=400, car=62)
-    def mass(s, g, size): return s.MASS[re.match(r"[a-z]+", g)[0]], .55, .6
+    def mass(s, g, size): return s.MASS[re.match(r"[a-z]+", g)[0]], .72 if "roof" in g else .55, .6
     def when(s, g, c, b, r):
         j, x, y, z = r.uniform(-1, 1), *c; k = g[0]; far = max(0, 6.5 - z) / 13; low = 1 - s.up(c)
         def T(t): return float(t), float(far + max(0, t - .25) * 5.5 + .12 * abs(j))

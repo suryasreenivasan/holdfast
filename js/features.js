@@ -146,7 +146,9 @@ export const DAMAGE = {
 };
 /** Short films of the same models and the same simulated damage, rendered in Blender. [file, what it shows] */
 export const FILMS = {
-  house: { hurricane: ['house-hurricane', 'A Category 5 hurricane takes the house apart, starting with the fence and the roof.'], quake: ['house-quake', 'The chimney, the porch and then the whole house come down in a very strong earthquake.'] },
+  house: { hurricane: ['house-hurricane', 'A Category 5 hurricane takes the house apart, starting with the fence and the roof.'], quake: ['house-quake', 'The chimney, the porch and then the whole house come down in a very strong earthquake.'], tsunami: ['house-tsunami', 'Water 3 m (10 ft) deep reaches the house and carries it away.'] },
+  bridge: { tsunami: ['bridge-tsunami', 'The 76 m (250 ft) wave of a disaster film tears the road off the bridge. It can’t really happen here.'] },
+  burj: { quake: ['burj-quake', 'An imagined earthquake, far stronger than Dubai expects, breaks the spire, the glass and parts of the outside.'] },
 };
 /** Sources used on the page outside the explanations. */
 export const EXTRA = { house: ['nhc', 'elcentro', 'usgs40', 'richter', 'biggest', 'flashflood'], bridge: ['nasa', 'ggpress', 'elcentro', 'usgs40'], burj: ['ecmwf', 'elcentro', 'usgs40'] };

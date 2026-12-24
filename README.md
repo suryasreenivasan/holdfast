@@ -42,11 +42,15 @@ There is clear weather, wind, rain, hurricane, lightning, heat, snow and fog, an
 
 ## Films
 
-Two of the house’s worst days, rendered in Blender from the same model and the same physics as the page. They can also be watched on the page, and have no sound.
+Five short films, rendered in Blender from the same models and the same physics as the page. They can also be watched on the page, and have no sound. The damage to the bridge and the Burj Khalifa is imagined.
 
-| Category 5 hurricane | Very strong earthquake |
+| Category 5 hurricane | Very strong earthquake | Tsunami, 3 m deep |
+| --- | --- | --- |
+| [![The roof of a house torn off in a hurricane](film/house-hurricane.jpg)](film/house-hurricane.mp4) | [![A house collapsing in an earthquake](film/house-quake.jpg)](film/house-quake.mp4) | [![A house carried away by brown water](film/house-tsunami.jpg)](film/house-tsunami.mp4) |
+
+| A disaster film’s 76 m wave | An imagined earthquake in Dubai |
 | --- | --- |
-| [![The roof of a house torn off in a hurricane](film/house-hurricane.jpg)](film/house-hurricane.mp4) | [![A house collapsing in an earthquake](film/house-quake.jpg)](film/house-quake.mp4) |
+| [![A giant green wave reaching the Golden Gate Bridge](film/bridge-tsunami.jpg)](film/bridge-tsunami.mp4) | [![Glass and slabs falling from the Burj Khalifa](film/burj-quake.jpg)](film/burj-quake.mp4) |
 
 ## What is simplified
 
@@ -73,7 +77,7 @@ Plain HTML, CSS and JavaScript with [three.js](https://threejs.org) (included, M
 - The movement itself comes from Blender’s rigid body physics. [`dev/blender`](dev/blender) takes the models out of the page, lets them come apart in each disaster, and saves the path of every piece in [`data`](data). The graphics chip moves the pieces, so hundreds of them cost very little.
 - [`js/features.js`](js/features.js) has every explanation next to its sources.
 
-The picture gets simpler by itself if the device is slow. On a laptop with Intel UHD graphics, at 1366 x 768, it ran at 60 frames a second in the strongest hurricane and tsunami, with everything breaking. Lightning brightens the sky slowly and never flashes quickly. With reduced motion turned on, the flashes, the sway and the camera flights stop.
+The picture gets simpler by itself if the device is slow. On a laptop with Intel UHD graphics, at 1366 x 768, it ran at 56 to 60 frames a second in the strongest hurricane and tsunami, with everything breaking. Lightning brightens the sky slowly and never flashes quickly. With reduced motion turned on, the flashes, the sway and the camera flights stop.
 
 ## Run it and check it
 
