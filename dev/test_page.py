@@ -1,4 +1,4 @@
-"""python dev/test_page.py [start|words|house|bridge|burj|sizes|keys|calm] : checks the page in a headless browser. Each part takes under a minute; name one or more, or none for all."""
+"""python dev/test_page.py [start|words|house|bridge|burj|seen-house|seen-bridge|seen-burj|sizes|keys|calm] : checks the page in a headless browser. Each part takes under a minute; name one or more, or none for all."""
 import sys, time
 from edge import Page
 bad = 0
@@ -37,15 +37,30 @@ def place(name):
             else: ok(f"{name}: {x[1]} explains itself" + (" and taking it away shows" if x[2] is not None else ""), x[3] and (x[2] is None or x[2] > .25), x[2:])
         if name == 'house': ok('house: the strongest hurricane is Category 5', p.js("holdfast.S.place.wind('hurricane',1)*2.2369") >= 157)
         quiet(p, name)
+STANDS_OUT = """(async(a,b,m)=>{const px=async s=>{const i=await createImageBitmap(await (await fetch('data:image/jpeg;base64,'+s)).blob()),c=new OffscreenCanvas(i.width,i.height).getContext('2d');c.drawImage(i,0,0);return c.getImageData(0,0,i.width,i.height).data};
+  const A=await px(a),B=await px(b);let n=0;for(let i=0;i<A.length;i+=4)if(Math.max(Math.abs(A[i]-B[i]),Math.abs(A[i+1]-B[i+1]),Math.abs(A[i+2]-B[i+2]))>14)n++;return n})"""
+def standing_out(p):
+    """How many pixels on the real screen change when the structure alone is taken out of the scene: none if it can't be told from its background."""
+    see = lambda on: (p.js(f"holdfast.S.subject.forEach(g=>{{g.visible={on}}});holdfast.world.render()"), p.cmd("Page.captureScreenshot", format="jpeg", quality=20), p.cmd("Page.captureScreenshot", format="jpeg", quality=92)["data"])[2]
+    a, b = see("true"), see("false"); see("true"); return p.js(f"{STANDS_OUT}('{a}','{b}')")
+def seen(name, strengths=(None,), save=None):
+    with Page(f"index.html#{name}", size=(960, 600), limit=75) as p:
+        p.wait(READY, 50); p.js("holdfast.hold(1)"); full = standing_out(p); ok(f"{name}: clearly visible in clear weather", full > 5000, full)
+        for kind in ("wind", "rain", "hurricane", "storm", "heat", "snow", "fog", "quake"):
+            for k in strengths:
+                p.js(f"document.querySelector('[data-kind={kind}]').click();" + (f"holdfast.setKind('{kind}',{k});" if k is not None else "") + "holdfast.hold(9,.15)"); part = standing_out(p) / full; low = .4 if k == 1 else .6
+                ok(f"{name}: stands out from its background in {kind}" + (" at the strength it opens with" if k is None else f" at {k}") + f" ({part:.0%} of clear weather)", part > low)
+                if save: p.shot(f"{save}/{name}-{kind}-{'default' if k is None else k}.jpg", 70)
+        p.js("document.querySelector('[data-kind=fog]').click();holdfast.hold(5)"); p.size(1100, 700); time.sleep(.6); n = standing_out(p); ok(f"{name}: still there after the window changes size", n > full * .3, n); quiet(p, name)
 def sizes():
     with Page("index.html#house", size=(390, 844), mobile=True, limit=75) as p:
         p.wait(READY, 50)
-        for w, h in ((390, 844), (320, 568), (740, 360), (820, 1180), (1366, 768), (1920, 1080)):
+        for w, h in ((390, 844), (320, 568), (740, 360), (820, 1180), (960, 600), (1366, 768), (1920, 1080)):
             p.size(w, h, mobile=w < 900); time.sleep(.7)
             for step in ("", "holdfast.setKind('hurricane');holdfast.pick('straps')", "holdfast.pick(null)"):
                 p.js(step or "0"); q = p.js("""(()=>{const W=innerWidth,H=innerHeight,o=[],see=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&s.visibility!=='hidden'?r:null};
                 for(const e of document.querySelectorAll('header>*,#card,#sky,#chip')){const r=see(e);if(r&&(r.left<-1||r.right>W+1||r.top<-1||r.bottom>H+1))o.push((e.id||e.tagName)+' sticks out')}
-                for(const e of document.querySelectorAll('button')){const r=see(e);if(r&&(r.height<43.5||r.width<43.5))o.push(e.textContent.trim().slice(0,14)+' '+Math.round(r.width)+'x'+Math.round(r.height))}
+                for(const e of document.querySelectorAll('button')){const r=see(e);if(r&&(r.height<43.5||r.width<43.5))o.push(e.textContent.trim().slice(0,14)+' '+Math.round(r.width)+'x'+Math.round(r.height));if(r&&e.scrollWidth>e.clientWidth+1)o.push(e.textContent.trim().slice(0,14)+' is cut off')}
                 const c=see(document.getElementById('card')),s=see(document.getElementById('sky')),hd=see(document.querySelector('header')),pl=see(document.getElementById('places'));if(c.bottom>s.top+1&&c.left<s.right-1&&c.top<s.bottom)o.push('card covers weather');if(c.top<pl.bottom-1&&c.left<pl.right&&c.right>pl.left)o.push('card covers places');if(document.documentElement.scrollWidth>W+1)o.push('page scrolls sideways');
                 const b=document.getElementById('inside');if(b.scrollWidth>b.clientWidth+1)o.push('card scrolls sideways');return o})()"""); ok(f"{w}x{h} {'close-up' if 'straps' in step else 'list'}: everything fits and is big enough to press", not q, q[:4])
         quiet(p, "sizes")
@@ -72,6 +87,7 @@ def calm():
     with Page("index.html#bridge/hurricane", still=True, size=(960, 600), limit=58) as p:
         p.wait(READY, 45); time.sleep(1); ok("reduced motion is noticed", p.js("holdfast.world.calm") is True); ok("the camera jumps instead of flying", p.js("(()=>{holdfast.pick('bracing');const a=holdfast.cam.r;return new Promise(r=>setTimeout(()=>r(Math.abs(holdfast.cam.r-a)<1e-6),600))})()")); d = p.js("""(async()=>{const h=holdfast,g=h.world.r.getContext(),c=g.canvas,s=()=>{h.world.render();const a=new Uint8Array(c.width*c.height*4);g.readPixels(0,0,c.width,c.height,g.RGBA,g.UNSIGNED_BYTE,a);return a};h.hold(12);const a=s();h.hold(2);const b=s();let d=0;for(let i=0;i<a.length;i+=4)d+=Math.abs(a[i]-b[i]);return d/(a.length/4)})()"""); ok("nothing keeps moving", d < .8, d)
         p.js("holdfast.setKind('storm',1)"); m = p.js("(()=>{let m=0;for(let i=0;i<800;i++){holdfast.world.update(.05);m=Math.max(m,holdfast.world.flash.intensity)}return m})()"); ok("no lightning flashes", m < .12, m); quiet(p, "calm")
-parts = {"start": start, "words": words, "house": lambda: place("house"), "bridge": lambda: place("bridge"), "burj": lambda: place("burj"), "sizes": sizes, "keys": keys, "calm": calm}
-for n in sys.argv[1:] or parts: print("--", n); parts[n]()
-sys.exit(bool(bad))
+parts = {**{f"seen-{n}": (lambda n=n: seen(n)) for n in ("house", "bridge", "burj")}, "start": start, "words": words, "house": lambda: place("house"), "bridge": lambda: place("bridge"), "burj": lambda: place("burj"), "sizes": sizes, "keys": keys, "calm": calm}
+if __name__ == "__main__":
+    for n in sys.argv[1:] or parts: print("--", n); parts[n]()
+    sys.exit(bool(bad))

@@ -65,7 +65,7 @@ Then open http://127.0.0.1:8876. The checks need Python and Edge or Chrome, noth
 
 ```
 python dev/test_text.py        words, sources, links
-python dev/test_page.py        the page itself, in eight short parts
+python dev/test_page.py        the page itself, in eleven short parts
 python dev/speed.py bridge     frame rate on this computer
 python dev/pictures.py         takes the pictures above again
 ```

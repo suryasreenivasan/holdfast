@@ -151,7 +151,7 @@ export default function build(world) {
   const off = new Set(); let now = null, slide = 0, shut = 0, broken = 0, hit = -1, dirty = 0; const w0 = V3();
   const layers = [];
   const S = {
-    id: 'house', root, off, place: { sunDir: V3(.62, .62, .55), shadow: [0, 2, 3, 24, 60, 20], near: .12, far: 1600, top: [0, 3, 40, 40, -.1, 14, 512, 512], splash: [0, 5, 34], windDir: V3(.22, 0, -1).normalize(), exposure: .62, fog: [7, 3.2, .035, .75], bias: [-.0004, .03],
+    id: 'house', root, subject: [body], off, place: { sunDir: V3(.62, .62, .55), shadow: [0, 2, 3, 24, 60, 20], near: .12, far: 1600, top: [0, 3, 40, 40, -.1, 14, 512, 512], splash: [0, 5, 34], windDir: V3(.22, 0, -1).normalize(), exposure: .62, fog: [7, 3.2, .035, .75], bias: [-.0004, .03],
       base: { cover: .64, haze: .0009, hazeH: 400, zen: V3(.10, .27, .68), hor: V3(.66, .82, 1.0), sunCol: V3(1, .93, .82), gnd: V3(.16, .17, .11) },
       wind: (kind, k) => ({ clear: 3, wind: mix(9, 29, k), rain: 5, hurricane: mix(33, 72, k), storm: mix(10, 22, k), heat: 2, snow: mix(3, 9, k), fog: 1.5, quake: 3 })[kind], strike: r => off.has('rods') || S.focus === 'rods' || r() < .45 ? { from: V3(r(-14, 14), 95, r(-25, 5)), to: off.has('rods') ? V3(4.8, yr, 0) : V3(6.7, yr + .5, 0), size: .09 } : { from: V3(r(-180, 180), 190, -260), to: V3(r(-200, 200), 0, -240), size: .5 } },
     home: { at: [2.6, 2.1, 1.6], from: [12.5, 4.6, 19.5] }, reach: [4, 70],

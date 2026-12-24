@@ -84,7 +84,7 @@ const pace = { n: 0, sum: 0, wait: 0, best: 0 };
 function adapt(ms) { if (shotMode || document.hidden || ms > 400) return; pace.n++; pace.sum += ms; if (pace.n < 40) return; const a = pace.sum / pace.n; pace.n = pace.sum = 0; if (a > (world.level > 3 ? 30 : 24) && world.level < LEVELS.length - 1) { pace.best = world.level + 1; world.setLevel(world.level + (a > 45 ? 2 : 1)); layout(); pace.wait = 0; } else if (a < 17.6 && world.level > 1 && ++pace.wait > (world.level > pace.best ? 6 : 40)) { world.setLevel(world.level - 1); layout(); pace.wait = 0; } }
 function step(dt) { world.quake = mix(world.quake, kind === 'quake' ? k : 0, 1 - Math.exp(-dt * 2)); place(dt); world.update(dt); S.update(dt, world.t); }
 function frame(now) { requestAnimationFrame(frame); if (!S || busy || shotMode) return; const ms = last ? now - last : 16; last = now; adapt(ms); step(Math.min(ms, 60) / 1000); world.render(); if (!focus) moveSpots(); chip(); }
-function sized() { if (!world) return; world.resize(); layout(); if (S && home) { const v = focus ? S.views[focus] : S.home; goTo(v, true); } }
+function sized() { if (!world) return; world.resize(); layout(); if (S && home) { const v = focus ? S.views[focus] : S.home; goTo(v, true); if (shotMode) { place(0); moveSpots(); world.render(); } } } // changing the size wipes the picture, so a held one has to be drawn again
 
 async function start() {
   loading.step('Checking the sky', .12); await pause(); try { world = new World($('view')); } catch (e) { loading.fail('This page draws in 3D, and WebGL 2 couldn’t start. Turn on hardware acceleration in your browser, or try another one.'); return; }
