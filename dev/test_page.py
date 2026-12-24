@@ -1,0 +1,77 @@
+"""python dev/test_page.py [start|words|house|bridge|burj|sizes|keys|calm] : checks the page in a headless browser. Each part takes under a minute; name one or more, or none for all."""
+import sys, time
+from edge import Page
+bad = 0
+def ok(name, good, what=""):
+    global bad; bad += not good; print(("ok    " if good else "FAIL  ") + name + (f"  ({what})" if what and not good else ""), flush=True)
+READY = "document.body.dataset.ready"; WAIT = "document.getElementById('wait-text').textContent"
+def quiet(p, where): e = [l for l in p.logs if l.startswith("error") or "THREE" in l or "Shader" in l]; ok(f"{where}: no errors in the console", not e, e[:3])
+def start():
+    with Page("index.html", size=(900, 600), flags=["--disable-webgl", "--disable-webgl2", "--disable-3d-apis"], limit=30) as p:
+        p.wait("document.body.className==='failed'", 15); ok("without WebGL the page says so", "WebGL" in p.js(WAIT), p.js(WAIT)); ok("and offers to try again", not p.js("document.getElementById('wait-retry').hidden"))
+    with Page("LICENSE", size=(900, 600), limit=45) as p:
+        p.cmd("Network.enable"); p.cmd("Network.setBlockedURLs", urls=["*js/bridge.js*"]); p.cmd("Page.navigate", url=p.url.replace("LICENSE", "index.html"))
+        t = time.time(); seen = ""
+        while time.time() - t < 6 and not seen: seen = p.js("document.querySelector('#wait-text')&&document.body.className==='loading'&&getComputedStyle(document.getElementById('wait')).display==='flex'?document.getElementById('wait-text').textContent:''") or ""
+        ok("a loading message shows from the start", bool(seen), seen)
+        while time.time() - t < 30 and not p.js("document.body.className==='failed'"): time.sleep(.3)
+        ok("a missing file gives a clear message", "did not load" in p.js(WAIT), p.js(WAIT))
+def words():
+    with Page("index.html", limit=58) as p:
+        p.wait(READY, 45); ok("opens on the bridge in clear weather", p.js("(s=>s.id==='bridge'&&s.kind==='clear')(holdfast.state())"))
+        p.js("document.getElementById('about-open').click()"); ok("sources open", p.js("document.getElementById('about').open")); n = p.js("[...document.querySelectorAll('#about-body a')].filter(a=>a.href.startsWith('https://')&&a.textContent.length>8).length"); ok("with working-looking links", n >= 35, n); p.js("document.getElementById('about').close()")
+        p.js("document.querySelector('[data-kind=hurricane]').click()"); r = p.js("(()=>{const k=document.getElementById('k'),o=[];for(const v of [0,15,40,60,80,100]){k.value=v;k.dispatchEvent(new Event('input'));o.push(document.getElementById('reading').textContent)}return o})()")
+        def cat(m): return 5 if m >= 157 else 4 if m >= 130 else 3 if m >= 111 else 2 if m >= 96 else 1 if m >= 74 else 0
+        ok("hurricane categories match the official scale", all(("Category %d" % cat(int(t.split()[0])) in t) or (cat(int(t.split()[0])) == 0 and "below" in t) for t in r), r); ok("the slider goes from weak to strong", int(r[-1].split()[0]) >= 125 and int(r[0].split()[0]) < 80, r)
+        p.js("holdfast.hold(8)"); c = p.js("document.getElementById('chip').textContent"); ok("exaggerated movement is labelled with the real figure", "estimate" in c and "6 times larger" in c, c); ok("and never beyond the published limit of 27.7 ft", p.js("holdfast.S.real(90)") <= 8.45)
+        p.js("holdfast.setKind('storm',1)"); f = p.js("""(()=>{const w=holdfast.world,t=[];let up=false;for(let i=0;i<1200;i++){w.update(.05);const a=w.flash.intensity>.12;if(a&&!up)t.push(i*.05);up=a}return t})()"""); gaps = [b - a for a, b in zip(f, f[1:])]; ok("lightning happens", len(f) > 3, len(f)); ok("lightning never flashes quickly (over a second apart)", all(g > 1 for g in gaps), [round(g, 2) for g in sorted(gaps)[:4]])
+        quiet(p, "words")
+def place(name):
+    with Page(f"index.html#{name}", size=(960, 600), limit=75) as p:
+        p.wait(READY, 50); r = p.js("""(async()=>{const out=[],h=holdfast,c=document.getElementById('view'),{PLACES,WEATHER}=await import('/js/features.js'),id=h.state().id,g=h.world.r.getContext(),W=c.width,H=c.height;
+          const grab=()=>{h.world.render();const a=new Uint8Array(W*H*4);g.readPixels(0,0,W,H,g.RGBA,g.UNSIGNED_BYTE,a);const s=[];for(let i=0;i<a.length;i+=4*97)s.push((a[i]+a[i+1]+a[i+2])/3);return s},diff=(a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i]),0)/a.length;
+          h.hold(1);const base=grab();for(const [k] of WEATHER){if(k==='clear')continue;h.setKind(k,.8);h.hold(6,.2);const d=diff(base,grab());out.push(['weather',k,+d.toFixed(1)])}
+          h.setKind('clear');for(const f in PLACES[id].features){const F=PLACES[id].features[f];h.setKind(F.best,.9);h.pick(f);h.hold(5,.2);const a=grab();let d=null;if(F.off){h.toggle();h.hold(5,.2);d=+diff(a,grab()).toFixed(2);h.toggle()}const t=document.getElementById('inside').textContent;out.push(['feature',f,d,t.includes(F.name)&&t.includes('Source')&&h.S.off.size===0])}h.pick(null);return out})()""")
+        for x in r:
+            if x[0] == "weather": ok(f"{name}: {x[1]} changes the picture", x[2] > (1 if x[1] == "quake" else 5), x[2])
+            else: ok(f"{name}: {x[1]} explains itself" + (" and taking it away shows" if x[2] is not None else ""), x[3] and (x[2] is None or x[2] > .25), x[2:])
+        if name == 'house': ok('house: the strongest hurricane is Category 5', p.js("holdfast.S.place.wind('hurricane',1)*2.2369") >= 157)
+        quiet(p, name)
+def sizes():
+    with Page("index.html#house", size=(390, 844), mobile=True, limit=75) as p:
+        p.wait(READY, 50)
+        for w, h in ((390, 844), (320, 568), (740, 360), (820, 1180), (1366, 768), (1920, 1080)):
+            p.size(w, h, mobile=w < 900); time.sleep(.7)
+            for step in ("", "holdfast.setKind('hurricane');holdfast.pick('straps')", "holdfast.pick(null)"):
+                p.js(step or "0"); q = p.js("""(()=>{const W=innerWidth,H=innerHeight,o=[],see=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&s.visibility!=='hidden'?r:null};
+                for(const e of document.querySelectorAll('header>*,#card,#sky,#chip')){const r=see(e);if(r&&(r.left<-1||r.right>W+1||r.top<-1||r.bottom>H+1))o.push((e.id||e.tagName)+' sticks out')}
+                for(const e of document.querySelectorAll('button')){const r=see(e);if(r&&(r.height<43.5||r.width<43.5))o.push(e.textContent.trim().slice(0,14)+' '+Math.round(r.width)+'x'+Math.round(r.height))}
+                const c=see(document.getElementById('card')),s=see(document.getElementById('sky')),hd=see(document.querySelector('header')),pl=see(document.getElementById('places'));if(c.bottom>s.top+1&&c.left<s.right-1&&c.top<s.bottom)o.push('card covers weather');if(c.top<pl.bottom-1&&c.left<pl.right&&c.right>pl.left)o.push('card covers places');if(document.documentElement.scrollWidth>W+1)o.push('page scrolls sideways');
+                const b=document.getElementById('inside');if(b.scrollWidth>b.clientWidth+1)o.push('card scrolls sideways');return o})()"""); ok(f"{w}x{h} {'close-up' if 'straps' in step else 'list'}: everything fits and is big enough to press", not q, q[:4])
+        quiet(p, "sizes")
+def keys():
+    with Page("index.html", limit=58) as p:
+        p.wait(READY, 45)
+        def press(k, code=None, vk=0, text=None):
+            for t in ("keyDown", "keyUp"): p.cmd("Input.dispatchKeyEvent", type=t, key=k, code=code or k, windowsVirtualKeyCode=vk, **({"text": text} if text and t == "keyDown" else {}))
+            time.sleep(.08)
+        seen = []
+        for _ in range(40):
+            press("Tab", vk=9); e = p.js("(e=>e.dataset.place||e.dataset.kind||e.dataset.f||e.id||e.textContent)(document.activeElement)")
+            if e in seen: break
+            seen.append(e)
+        ok("Tab reaches the view, places, features and weather", all(k in seen for k in ("view", "house", "burj", "about-open", "bracing", "hurricane", "fog")), seen); ring = p.js("getComputedStyle(document.activeElement).outlineStyle"); ok("and shows where you are", ring != "none", ring)
+        p.js("document.querySelector('[data-kind=hurricane]').focus()"); press("Enter", vk=13, text="\r"); ok("Enter chooses weather", p.js("holdfast.state().kind") == "hurricane")
+        p.js("document.querySelector('#inside [data-f=bracing]').focus()"); press("Enter", vk=13, text="\r"); ok("Enter opens a feature", p.js("holdfast.state().focus") == "bracing"); ok("and moves on to its heading", p.js("document.activeElement.tagName") == "H2")
+        press("Tab", vk=9); press("Enter", vk=13, text="\r"); ok("Enter takes the protection away", p.js("holdfast.S.off.has('bracing')")); ok("and keeps your place", p.js("document.activeElement.className").startswith("test"))
+        press("Escape", vk=27); ok("Escape goes back and puts it right", p.js("holdfast.state().focus") is None and p.js("holdfast.S.off.size") == 0); ok("to the same line of the list", p.js("document.activeElement.dataset.f") == "bracing")
+        p.js("document.getElementById('k').focus()"); a = p.js("holdfast.state().k"); press("ArrowRight", vk=39); ok("arrows move the slider", p.js("holdfast.state().k") > a)
+        p.js("document.getElementById('view').focus()"); time.sleep(2.2); a = p.js("[holdfast.cam.a,holdfast.cam.r]"); press("ArrowLeft", vk=37); press("+", "Equal", 187); b = p.js("[holdfast.cam.a,holdfast.cam.r]"); ok("arrows turn the view and + zooms", a[0] != b[0] and b[1] < a[1], [a, b])
+        x = p.js("holdfast.cam.a"); p.cmd("Input.dispatchMouseEvent", type="mousePressed", x=400, y=400, button="left", clickCount=1, buttons=1); p.cmd("Input.dispatchMouseEvent", type="mouseMoved", x=500, y=400, button="left", buttons=1); p.cmd("Input.dispatchMouseEvent", type="mouseReleased", x=500, y=400, button="left", clickCount=1); ok("dragging turns the view", abs(p.js("holdfast.cam.a") - x) > .2); quiet(p, "keys")
+def calm():
+    with Page("index.html#bridge/hurricane", still=True, size=(960, 600), limit=58) as p:
+        p.wait(READY, 45); time.sleep(1); ok("reduced motion is noticed", p.js("holdfast.world.calm") is True); ok("the camera jumps instead of flying", p.js("(()=>{holdfast.pick('bracing');const a=holdfast.cam.r;return new Promise(r=>setTimeout(()=>r(Math.abs(holdfast.cam.r-a)<1e-6),600))})()")); d = p.js("""(async()=>{const h=holdfast,g=h.world.r.getContext(),c=g.canvas,s=()=>{h.world.render();const a=new Uint8Array(c.width*c.height*4);g.readPixels(0,0,c.width,c.height,g.RGBA,g.UNSIGNED_BYTE,a);return a};h.hold(12);const a=s();h.hold(2);const b=s();let d=0;for(let i=0;i<a.length;i+=4)d+=Math.abs(a[i]-b[i]);return d/(a.length/4)})()"""); ok("nothing keeps moving", d < .8, d)
+        p.js("holdfast.setKind('storm',1)"); m = p.js("(()=>{let m=0;for(let i=0;i<800;i++){holdfast.world.update(.05);m=Math.max(m,holdfast.world.flash.intensity)}return m})()"); ok("no lightning flashes", m < .12, m); quiet(p, "calm")
+parts = {"start": start, "words": words, "house": lambda: place("house"), "bridge": lambda: place("bridge"), "burj": lambda: place("burj"), "sizes": sizes, "keys": keys, "calm": calm}
+for n in sys.argv[1:] or parts: print("--", n); parts[n]()
+sys.exit(bool(bad))
