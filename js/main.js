@@ -63,10 +63,13 @@ function chip() {
 
 // ---------- the films made in Blender ----------
 // When the slider reaches the strength a film shows, the film takes the place of the live picture. Dragging, or Back to 3D, brings the live picture back.
+// For someone who has asked for less motion, a picture from the film waits for Play. After that one press, films start by themselves.
 const vid = $('reel').firstElementChild, IC = { pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M8 5.500v13l11-6.500z"/>', again: '<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/>' };
-const due = () => { const f = FILMS[id]?.[kind]; return !!f && !focus && !busy && !still.matches && !navigator.connection?.saveData && k >= f[2]; };
+const due = () => { const f = FILMS[id]?.[kind]; return !!f && !focus && !busy && !navigator.connection?.saveData && k >= f[2]; };
 function cue() { clearTimeout(reel.t); if (!due()) { reel.no = ''; if (reel.on) shut(); return; } const key = id + kind; if (reel.on !== key && reel.no !== key) reel.t = setTimeout(() => { if (due() && !shotMode) roll(); }, 450); }
-function roll(asked = false) { const [file, about] = FILMS[id][kind]; reel.on = id + kind; reel.asked = asked; reel.sorry = ''; vid.src = `film/${file}.mp4`; vid.setAttribute('aria-label', about); vid.muted = true; vid.play().catch(e => { if (e.name === 'NotAllowedError' && reel.on) shown(); }); }
+function roll(asked = false) { const [file, about] = FILMS[id][kind]; reel.on = id + kind; reel.asked = asked; reel.sorry = ''; vid.src = `film/${file}.mp4`; vid.setAttribute('aria-label', about); vid.muted = true; if (asked) reel.yes = true;
+  if (still.matches && !reel.yes) { const key = reel.on, im = new Image(); im.onload = () => { if (reel.on === key) { vid.poster = im.src; playing(); shown(); } }; im.src = `film/${file}.jpg`; return; }
+  vid.removeAttribute('poster'); vid.play().catch(e => { if (e.name === 'NotAllowedError' && reel.on) shown(); }); }
 function shown() { if (!reel.on || $('reel').classList.contains('on')) return; $('reel').classList.add('on'); reel.t2 = setTimeout(() => { reel.full = !!reel.on; }, 700); say(`${FILMS[id][kind][1]} Film without sound.`); }
 function shut(sent) { clearTimeout(reel.t); clearTimeout(reel.t2); if (sent) reel.no = reel.on; reel.on = ''; reel.full = false; $('reel').classList.remove('on'); vid.pause(); reel.t2 = setTimeout(() => { if (!reel.on) { vid.removeAttribute('src'); vid.load(); } }, 650); }
 function playing() { const [i, t] = vid.ended ? ['again', 'Play again'] : vid.paused ? ['play', 'Play'] : ['pause', 'Pause'], h = `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[i]}</svg>${t}`; if (playing.was !== h) $('play').innerHTML = playing.was = h; }
@@ -127,7 +130,7 @@ async function start() {
   $('spots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pick(b.dataset.f); $('inside').querySelector('h2')?.focus({ preventScroll: true }); } });
   $('mend').addEventListener('click', restore);
   $('hide').addEventListener('click', () => hide(true)); $('unhide').addEventListener('click', () => hide(false)); $('again').addEventListener('click', again); $('live').addEventListener('click', () => { shut(true); $('view').focus({ preventScroll: true }); });
-  $('play').addEventListener('click', () => { if (vid.paused) { if (vid.ended) vid.currentTime = 0; vid.play().catch(() => {}); } else vid.pause(); }); for (const n of ['play', 'pause', 'ended']) vid.addEventListener(n, playing);
+  $('play').addEventListener('click', () => { if (vid.paused) { reel.yes = reel.asked = true; if (vid.ended) vid.currentTime = 0; vid.play().catch(() => {}); } else vid.pause(); }); for (const n of ['play', 'pause', 'ended']) vid.addEventListener(n, playing);
   vid.addEventListener('playing', shown); vid.addEventListener('error', () => { if (reel.on && vid.getAttribute('src')) { const asked = reel.asked; shut(true); if (asked) { reel.sorry = '<b>The film did not load.</b> Check your connection, then try again.'; setTimeout(() => { reel.sorry = ''; }, 7000); } } });
   for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, awake, { passive: true });
   $('fold').addEventListener('click', () => { const f = document.body.classList.toggle('folded'); $('fold').setAttribute('aria-expanded', !f); $('fold').firstElementChild.textContent = f ? 'Show explanation' : 'Hide'; layout(); });

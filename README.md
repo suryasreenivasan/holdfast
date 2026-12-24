@@ -98,7 +98,7 @@ Plain HTML, CSS and JavaScript with [three.js](https://threejs.org) (included, M
 - The movement itself comes from Blender’s rigid body physics. [`dev/blender`](dev/blender) takes the models out of the page, lets them come apart in each disaster, and saves the path of every piece in [`data`](data). The graphics chip moves the pieces, so hundreds of them cost very little.
 - [`js/features.js`](js/features.js) has every explanation next to its sources.
 
-The picture gets simpler by itself if the device is slow. On a laptop with Intel UHD graphics, at 1366 x 768, it ran at 56 to 60 frames a second in the strongest hurricane and tsunami, with everything breaking. Lightning brightens the sky slowly and never flashes quickly. With reduced motion turned on, the flashes, the sway and the camera flights stop.
+The picture gets simpler by itself if the device is slow. On a laptop with Intel UHD graphics, at 1366 x 768, it ran at 56 to 60 frames a second in the strongest hurricane and tsunami, with everything breaking. Lightning brightens the sky slowly and never flashes quickly. With reduced motion turned on, the flashes, the sway and the camera flights stop, and a film waits as a picture until you press Play. After that, films start by themselves.
 
 ## Run it and check it
 
