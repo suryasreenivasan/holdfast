@@ -33,12 +33,14 @@
   <div id="inside"></div>
 </main>
 <p id="chip" hidden></p>
+<button id="mend" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></svg>Restore</button>
 <section id="sky" aria-label="Weather">
   <div id="kinds" role="group" aria-label="Choose the weather"></div>
   <div id="power"><label for="k">Strength</label><input id="k" type="range" min="0" max="100" step="1" value="55"><output id="reading" for="k"></output></div>
 </section>
 <p id="spoken" class="sr" aria-live="polite"></p>
 <dialog id="about" aria-labelledby="about-title"><form method="dialog"><button class="shut" aria-label="Close">Close</button></form><h2 id="about-title">Sources and limits</h2><div id="about-body"></div></dialog>
+<dialog id="film" aria-labelledby="film-title"><form method="dialog"><button class="shut" aria-label="Close">Close</button></form><h2 id="film-title"></h2><video controls playsinline muted preload="none" width="1280" height="720"></video><p></p></dialog>
 <script>
 window.loading = { said: 0, step: function (t, p) { document.getElementById('wait-text').textContent = t; document.getElementById('wait-bar').style.width = Math.round(p * 100) + '%'; }, done: function () { if (!this.said) { document.body.classList.remove('loading'); document.body.classList.remove('busy'); } },
   fail: function (t) { if (this.said) return; this.said = 1; document.body.className = 'failed'; document.getElementById('wait-text').textContent = t; document.getElementById('wait-retry').hidden = false; } };

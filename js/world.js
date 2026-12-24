@@ -1,7 +1,8 @@
 // The stage: renderer, camera, sun, weather that changes smoothly, and quality levels.
-import { THREE, U, V3, clamp, mix, smooth } from './kit.js';
+import { THREE, U, V3, clamp, follow, mix, smooth } from './kit.js';
 import { Sky } from './sky.js';
 import { Weather, Bolt, Flow } from './precip.js';
+import { ground, magnitude, size } from './quake.js';
 
 // Quality levels, best first: pixels per point, shadow size, how much falls from the sky, contact shade.
 export const LEVELS = [[1.5, 2048, 1, 1], [1.25, 2048, 1, 1], [1, 2048, 1, 1], [.85, 2048, .8, 1], [.72, 1024, .6, 1], [.6, 1024, .45, 0], [.5, 1024, .3, 0]];
@@ -17,16 +18,18 @@ const LOOKS = {
   snow: k => ({ cover: .96, dark: .12, sun: .14, glow: .1, haze: 4 + 6 * k, snowfall: .35 + .65 * k, snow: .45 + .55 * k, frost: 1, zen: lin(.42, .47, .54), hor: lin(.66, .70, .75), exp: 1.08 }),
   fog: k => ({ cover: .22, haze: 1.6, sun: .85, bank: .25 + .75 * k, wet: .35 }),
   quake: () => ({}),
+  tsunami: () => ({ cover: .62, dark: .10, sun: .72, glow: .5, haze: 2.0, wet: 1, zen: lin(.15, .22, .32), hor: lin(.50, .56, .62), exp: 1.06 }),
+  flood: k => ({ cover: .96, dark: .50 + .2 * k, sun: .07, glow: 0, haze: 3 + 4 * k, rain: .45 + .45 * k, wet: 1, zen: lin(.15, .18, .21), hor: lin(.38, .41, .43), exp: 1.35 }),
 };
 export class World {
   constructor(canvas) {
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); if (!r.capabilities.isWebGL2) throw new Error('WebGL 2');
+    const r = this.r = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }), antialias: true, stencil: false }); // without alpha: otherwise the page shines through the edges of leaves if (!r.capabilities.isWebGL2) throw new Error('WebGL 2');
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(38, 1, .1, 30000); this.sky = new Sky(r); this.scene.add(this.sky.mesh);
     this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target); this.flash = new THREE.HemisphereLight(0xcfdcff, 0x8090a0, 0); this.scene.add(this.flash);
     this.air = new Weather(this.scene); this.bolt = new Bolt(this.scene); this.flow = new Flow(this.scene);
-    this.now = null; this.kind = 'clear'; this.k = .5; this.level = 2; this.sinceBake = 9; this.gust = 0; this.t = 0; this.calm = false; this.wetness = 0; this.snowing = 0; this.quake = 0;
-    this.topCam = new THREE.OrthographicCamera(); this.topMat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+    this.now = null; this.kind = 'clear'; this.k = .5; this.level = 2; this.sinceBake = 9; this.gust = 0; this.t = 0; this.calm = false; this.wetness = 0; this.snowing = 0; this.quake = 0; this.depth = 0; this.ground = [0, 0, 0]; this.shook = 0;
+    this.topCam = new THREE.OrthographicCamera(); this.topMat = follow(new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
     this.copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null } }, vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 q; void main(){ gl_FragColor=vec4(texture2D(t,q).r,0.,0.,1.); }' })); this.copy.frustumCulled = false;
   }
   /** Where we are: `place` gives the base sky, sun, shadows and the height map area. */
@@ -65,6 +68,8 @@ export class World {
     this.sinceBake += dt; if (this.jump || (moved > .012 && this.sinceBake > .28)) { this.sky.bake(this.scene); this.sinceBake = 0; this.dirtySky = moved > .012; } else if (this.dirtySky && this.sinceBake > .28) { this.sky.bake(this.scene); this.dirtySky = false; } this.jump = false;
   }
   lightning(dt) { if (this.kind !== 'storm') return; const b = this.bolt; b.wait -= dt; if (b.wait > 0) return; b.wait = (this.calm ? 9 : 6) + Math.random() * 5 * (1.4 - this.k); const s = this.place.strike(b.rnd); b.strike(s.from, s.to, s.size, this.calm); }
+  /** The recorded earthquake, made larger or smaller for the chosen magnitude, and the depth of the water. */
+  shakeIt(dt) { this.quake = mix(this.quake, this.kind === 'quake' ? this.k : 0, 1 - Math.exp(-dt * 2)); if (this.kind !== 'quake') this.shook = 0; else this.shook += dt; const s = this.quake < .004 ? 0 : size(magnitude(this.quake)); this.ground = s ? ground(this.shook).map(q => q * s) : [0, 0, 0]; this.depth = this.place.water?.(this.kind, this.k) || 0; }
   update(dt) { this.t += dt; U.uTime.value = this.calm ? 0 : this.t; this.weather(dt); this.bolt.update(dt); this.lightning(dt); this.air.update(this.calm ? dt * .0 : dt, this.now, this.cam, this.place); this.flow.update(this.calm ? dt * .35 : dt); }
   setLevel(l) { this.level = clamp(l, 0, LEVELS.length - 1); const [px, sh, amt, ao] = LEVELS[this.level]; if (this.sun.shadow.mapSize.x !== sh) { this.sun.shadow.mapSize.setScalar(sh); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.shade(); } this.air.amount = amt; U.uAO.value = ao; this.ratio = px >= 1 ? Math.min(devicePixelRatio || 1, px) : px; this.resize(); }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio || 1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.frame(); }

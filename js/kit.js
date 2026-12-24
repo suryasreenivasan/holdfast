@@ -21,6 +21,20 @@ const noiseTexture = (() => {
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 })();
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
+/** Where every loose piece is: one row per piece, holding its movement, its turn (a quaternion) and its middle. Row 0 never moves. */
+export const pieceTexture = n => { const d = new Float32Array(n * 12); for (let i = 0; i < n; i++) d[i * 12 + 7] = 1; const t = new THREE.DataTexture(d, 3, n, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+export const NOPIECES = pieceTexture(1);
+export const PIECE = /* glsl */`attribute float aP;
+#ifdef USE_INSTANCING
+#define FROM instanceMatrix[3].xyz
+#else
+#define FROM vec3(0.)
+#endif
+ uniform highp sampler2D tPc; vec3 qr(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
+vec3 loose(vec3 p){ int i=int(aP+.5); if(i==0) return p; vec4 d=texelFetch(tPc,ivec2(0,i),0),q=texelFetch(tPc,ivec2(1,i),0); vec3 c=texelFetch(tPc,ivec2(2,i),0).xyz; return qr(q,p-c)+c+d.xyz; }
+`;
+/** Plain materials (shadows, height map, glass) follow the pieces too. */
+export const follow = m => { m.onBeforeCompile = s => { s.uniforms.tPc = U.tPc; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + PIECE).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=loose(transformed+FROM)-FROM;'); }; m.customProgramCacheKey = () => 'follow'; return m; };
 
 export const U = {
   tNoise: { value: noiseTexture }, uTime: { value: 0 }, uPx: { value: .001 },
@@ -30,6 +44,7 @@ export const U = {
   uWind: { value: V3() }, uGust: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uFrost: { value: 0 }, uHeat: { value: 0 },
   tTop: { value: blank }, uTop: { value: new THREE.Vector4(0, 0, 1, 1) }, uTopH: { value: new THREE.Vector2(1, 0) }, uTopL: { value: 0 }, uAO: { value: 1 },
   uCutA: { value: V3(1e6, 1e6, 1e6) }, uCutB: { value: V3(1e6, 1e6, 1e6) }, uCut: { value: 0 },
+  tPc: { value: NOPIECES },
   uSway: { value: new THREE.Vector4() }, uSway2: { value: new THREE.Vector4() }, uGlowPart: { value: 0 },
 };
 
@@ -96,12 +111,14 @@ attribute vec4 tint; varying vec4 vTint;
  *  cut:  how far this layer keeps back from the cut (metres), or undefined to never be cut
  */
 export function material(o = {}) {
-  const { surf = '', move = '', cut, snow = 1, porous = .6, tint = false, head = '', vhead = '', ao = true, wet = 1, glowPart, uniforms = {}, ...std } = o;
+  const { surf = '', move = '', cut, snow = 1, porous = .6, tint = false, head = '', vhead = '', ao = true, wet = 1, glowPart, pieces = false, uniforms = {}, ...std } = o;
   const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, ...std }); m.defines = { ...m.defines, ...(tint ? { USE_TINT: '' } : {}) };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + vhead)
-      .replace('#include <project_vertex>', `vec4 w4=vec4(transformed,1.);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + (pieces ? PIECE + 'varying vec3 vRn,vWp; flat varying vec4 vQ; vec3 rest0;\n' : '') + vhead)
+      .replace('#include <beginnormal_vertex>', pieces ? '#include <beginnormal_vertex>\n vRn=mat3(modelMatrix)*objectNormal; { int i=int(aP+.5); vQ=i==0?vec4(0.,0.,0.,1.):texelFetch(tPc,ivec2(1,i),0); } objectNormal=qr(vQ,objectNormal);' : '#include <beginnormal_vertex>')
+      .replace('#include <begin_vertex>', pieces ? '#include <begin_vertex>\n rest0=transformed; transformed=loose(transformed+FROM);' : '#include <begin_vertex>')
+      .replace('#include <project_vertex>', `vec4 w4=vec4(${pieces ? 'rest0' : 'transformed'},1.);
       #ifdef USE_INSTANCING
       w4=instanceMatrix*w4;
       #endif
@@ -109,17 +126,18 @@ export function material(o = {}) {
       #ifdef USE_TINT
       vTint=tint;
       #endif
-      { vec3 r=w; ${move} }
+      { vec3 r=w; ${pieces ? 'w=(modelMatrix*vec4(transformed,1.)).xyz;' : ''} ${move} } ${pieces ? 'vWp=w; transformed-=FROM;' : ''}
       vec4 mvPosition=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*mvPosition;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + AIR + COMMON + head)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + AIR + COMMON + (pieces ? 'varying vec3 vRn,vWp; flat varying vec4 vQ; vec3 qr(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }\n#define AT vWp\n' : '#define AT vRp\n') + head)
       .replace('#include <clipping_planes_fragment>', cut === undefined ? '' : `if(uCut>0.){ vec3 a=uCutA+${cut.toFixed(3)}*vec3(1.,0.,1.),b=uCutB-${cut.toFixed(3)}*vec3(1.,0.,1.); if(all(greaterThan(vRp,a))&&all(lessThan(vRp,b))) discard; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      vec3 wn=inverseTransformDirection(normal,viewMatrix); vec3 gn=wn; float porous=${porous.toFixed(2)},holds=${snow.toFixed(2)},occ=1.; float dist0=length(vViewPosition);
+      ${pieces ? 'vec3 wn=normalize(vRn)*(gl_FrontFacing?1.:-1.);' : 'vec3 wn=inverseTransformDirection(normal,viewMatrix);'} vec3 gn=wn; float porous=${porous.toFixed(2)},holds=${snow.toFixed(2)},occ=1.; float dist0=length(vViewPosition);
       ${tint ? 'diffuseColor.rgb*=vTint.rgb;' : ''}
       ${surf}
+      ${pieces ? 'wn=qr(vQ,wn); gn=qr(vQ,gn);' : ''}
       float open=1.;
-      ${ao ? `if(uAO>0.){ vec2 off=vRp.xz+gn.xz*.12; float R=uTopH.x*.05+.3,ay=vRp.y+.04,aq=R*1.3; vec2 o=off+gn.xz*R*.95; vec3 aa=vec3(R*.62,-R*.62,0.);
-        occ*=1.-.17*(topL(o+aa.xx,ay,aq)+topL(o+aa.xy,ay,aq)+topL(o+aa.yx,ay,aq)+topL(o+aa.yy,ay,aq)); open=1.-smoothstep(.05,.35,topH(off)-vRp.y); }` : ''}
+      ${ao ? `if(uAO>0.){ vec2 off=AT.xz+gn.xz*.12; float R=uTopH.x*.05+.3,ay=AT.y+.04,aq=R*1.3; vec2 o=off+gn.xz*R*.95; vec3 aa=vec3(R*.62,-R*.62,0.);
+        occ*=1.-.17*(topL(o+aa.xx,ay,aq)+topL(o+aa.xy,ay,aq)+topL(o+aa.yx,ay,aq)+topL(o+aa.yy,ay,aq)); open=1.-smoothstep(.05,.35,topH(off)-AT.y); }` : ''}
       { float up=clamp(gn.y,0.,1.); float w=uWet*mix(.35+.65*up,1.,.0)*(.25+.75*open)*${wet.toFixed(2)}; float pud=smoothstep(.52,.70,tex(vRp.xz*.05)+tex(vRp.xz*.31)*.25-.1)*smoothstep(.985,.999,gn.y)*w*(1.-smoothstep(40.,140.,dist0));
         diffuseColor.rgb*=mix(1.,1.-.45*porous,w); roughnessFactor=mix(roughnessFactor,max(.16,roughnessFactor*.42),w*.85); roughnessFactor=mix(roughnessFactor,.05,pud); wn=normalize(mix(wn,vec3(0.,1.,0.),pud)); 
         float sn=uSnow*holds*open; if(sn>0.){ float n=tex(vRp.xz*.09)*.6+tex(vRp.xz*.7+vRp.y*.3)*.4; float k=smoothstep(1.02-sn*1.05,1.12-sn*.75,up*(.72+.5*n)); vec3 sc=vec3(.86,.90,.95)*(.93+.1*n);
@@ -128,21 +146,24 @@ export function material(o = {}) {
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=mix(1.,occ,.8); reflectedLight.directDiffuse*=mix(1.,occ,.25);')
       .replace('#include <opaque_fragment>', `${glowPart ? `outgoingLight=mix(outgoingLight,${glowPart},uGlowPart*.75);` : ''}
 #include <opaque_fragment>
-      gl_FragColor.rgb=murk(gl_FragColor.rgb,cameraPosition,vRp);`);
+      gl_FragColor.rgb=murk(gl_FragColor.rgb,cameraPosition,AT);`);
   };
-  m.customProgramCacheKey = () => surf + move + cut + snow + porous + tint + head + ao + wet + vhead + glowPart;
+  m.customProgramCacheKey = () => surf + move + cut + snow + porous + tint + head + ao + wet + vhead + glowPart + pieces;
   return m;
 }
 
 /** Collects boxes, walls, prisms and tubes into one mesh. UVs are in metres. */
 export class Geo {
-  constructor(tint = false) { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.k = 0; this.t = tint; this.tint = [1, 1, 1, 0]; this.m = null; }
+  constructor(tint = false) { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.k = 0; this.t = tint; this.tint = [1, 1, 1, 0]; this.m = null; this.parts = []; this.inPart = false; }
+  /** Remember where a separate thing (a board, a post) starts, so that it can come loose in one piece. */
+  part(f) { if (this.inPart) return f(); this.parts.push(this.k); this.inPart = true; f(); this.inPart = false; return this; }
   /** Everything added from now on is moved by this Matrix4 (or by nothing). */
   at(m) { this.m = m; this.nm = m && new THREE.Matrix3().getNormalMatrix(m); return this; }
   color(hex, extra = 0) { const c = new THREE.Color(hex); this.tint = [c.r, c.g, c.b, extra]; return this; }
   vert(x, y, z, a, b, c, u, v) { if (this.m) { const q = V3(x, y, z).applyMatrix4(this.m), n = V3(a, b, c).applyMatrix3(this.nm).normalize(); [x, y, z, a, b, c] = [q.x, q.y, q.z, n.x, n.y, n.z]; } this.p.push(x, y, z); this.n.push(a, b, c); this.u.push(u, v); if (this.t) this.c.push(...this.tint); return this.k++; }
   /** A flat face through 3 or 4 points, anticlockwise from outside. `uv` may give the start of the texture. */
-  quad(a, b, c, d, uv) {
+  quad(a, b, c, d, uv) { return this.part(() => this.face(a, b, c, d, uv)); }
+  face(a, b, c, d, uv) {
     const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = d || c, f = [q[0] - a[0], q[1] - a[1], q[2] - a[2]];
     let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const l = Math.hypot(...n) || 1; n = n.map(x => x / l);
     const le = Math.hypot(...e) || 1, t = e.map(x => x / le), s = [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]], o = uv || [0, 0], k = this.k;
@@ -150,7 +171,8 @@ export class Geo {
     this.i.push(k, k + 1, k + 2); if (d) this.i.push(k, k + 2, k + 3); return this;
   }
   /** A box by its centre and size, optionally turned by a Matrix4 `m` (applied after). */
-  box(x, y, z, w, h, d, m) {
+  box(x, y, z, w, h, d, m) { return this.part(() => this.six(x, y, z, w, h, d, m)); }
+  six(x, y, z, w, h, d, m) {
     const X = w / 2, Y = h / 2, Z = d / 2, P = (a, b, c) => { if (!m) return [x + a * X, y + b * Y, z + c * Z]; const v = V3(x + a * X, y + b * Y, z + c * Z).applyMatrix4(m); return [v.x, v.y, v.z]; };
     this.quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)); this.quad(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1)); this.quad(P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1));
     this.quad(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1)); this.quad(P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1)); this.quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1)); return this;
@@ -170,14 +192,14 @@ export class Geo {
   }
   /** A round tube along points. */
   tube(pts, r, sides = 8, cap = false) {
-    const k = this.k, P = pts.map(p => V3(...p)); let up = V3(0, 1, 0), len = 0;
+    this.parts.push(this.k); const k = this.k, P = pts.map(p => V3(...p)); let up = V3(0, 1, 0), len = 0;
     P.forEach((p, i) => { const d = (P[i + 1] || p).clone().sub(P[i - 1] || p).normalize(); let s = up.clone().cross(d); if (s.lengthSq() < 1e-4) s = V3(1, 0, 0).cross(d); s.normalize(); const t = d.clone().cross(s), R = typeof r === 'function' ? r(i / (P.length - 1)) : r; if (i) len += p.distanceTo(P[i - 1]);
       for (let j = 0; j <= sides; j++) { const a = j / sides * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), n = s.clone().multiplyScalar(c).addScaledVector(t, q); this.vert(p.x + n.x * R, p.y + n.y * R, p.z + n.z * R, n.x, n.y, n.z, j / sides * R * 6.283, len); if (i && j) { const a1 = k + i * (sides + 1) + j, b1 = a1 - 1, c1 = a1 - sides - 1, d1 = c1 - 1; this.i.push(d1, c1, a1, d1, a1, b1); } } });
     return this;
   }
   build() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
-    if (this.t) g.setAttribute('tint', new THREE.Float32BufferAttribute(this.c, 4)); g.setIndex(this.k > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); this.p = this.n = this.u = this.c = this.i = null; return g;
+    if (this.t) g.setAttribute('tint', new THREE.Float32BufferAttribute(this.c, 4)); g.setIndex(this.k > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.userData.parts = this.parts; this.p = this.n = this.u = this.c = this.i = this.parts = null; return g;
   }
   mesh(mat, { shadow = true, receive = true } = {}) { const m = new THREE.Mesh(this.build(), mat); m.castShadow = shadow; m.receiveShadow = receive; m.matrixAutoUpdate = true; return m; }
 }
