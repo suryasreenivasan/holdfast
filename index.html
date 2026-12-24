@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Holdfast: how buildings stand up to weather</title>
+<meta name="description" content="Send wind, rain, lightning and hurricanes at the Golden Gate Bridge, the Burj Khalifa and an ordinary house, and see the parts that keep each one standing.">
+<meta name="theme-color" content="#20333d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Holdfast: how buildings stand up to weather">
+<meta property="og:description" content="Send wind, rain, lightning and hurricanes at the Golden Gate Bridge, the Burj Khalifa and an ordinary house, and see the parts that keep each one standing.">
+<meta property="og:url" content="https://suryasreenivasan.github.io/holdfast/">
+<meta property="og:image" content="https://suryasreenivasan.github.io/holdfast/docs/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Golden Gate Bridge in a storm, with a panel explaining the parts that help it stand up to wind.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2320333d'/%3E%3Cpath d='M6 27V15l10-8 10 8v12' fill='none' stroke='%23f4f1ea' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M4 21c4-3 6 3 10 0s6 3 14-1' fill='none' stroke='%23e8683f' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="vendor/three/three.core.js"><link rel="modulepreload" href="vendor/three/three.module.js"><link rel="modulepreload" href="js/kit.js"><link rel="modulepreload" href="js/world.js">
+</head>
+<body class="loading">
+<canvas id="view" tabindex="0" role="application" aria-label="3D view. Arrow keys turn it, plus and minus zoom, Home resets the view."></canvas>
+<div id="spots" aria-hidden="true"></div>
+<div id="wait" role="status"><div class="bar"><i id="wait-bar"></i></div><p id="wait-text">Getting ready</p><a id="wait-retry" href="" hidden>Try again</a></div>
+<noscript><div id="nojs">Holdfast needs JavaScript to draw its 3D scenes.</div></noscript>
+<header>
+  <h1>Holdfast</h1>
+  <nav id="places" aria-label="Choose a structure"><button data-place="house">House</button><button data-place="bridge">Golden Gate <span>Bridge</span></button><button data-place="burj">Burj Khalifa</button></nav>
+  <div class="links"><button id="about-open">Sources</button><a href="https://suryasreenivasan.github.io/">More projects</a></div>
+</header>
+<main id="card" aria-live="off">
+  <button id="fold" aria-expanded="true" aria-controls="inside"><span>Hide</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  <div id="inside"></div>
+</main>
+<p id="chip" hidden></p>
+<section id="sky" aria-label="Weather">
+  <div id="kinds" role="group" aria-label="Choose the weather"></div>
+  <div id="power"><label for="k">Strength</label><input id="k" type="range" min="0" max="100" step="1" value="55"><output id="reading" for="k"></output></div>
+</section>
+<p id="spoken" class="sr" aria-live="polite"></p>
+<dialog id="about" aria-labelledby="about-title"><form method="dialog"><button class="shut" aria-label="Close">Close</button></form><h2 id="about-title">Sources and limits</h2><div id="about-body"></div></dialog>
+<script>
+window.loading = { said: 0, step: function (t, p) { document.getElementById('wait-text').textContent = t; document.getElementById('wait-bar').style.width = Math.round(p * 100) + '%'; }, done: function () { if (!this.said) { document.body.classList.remove('loading'); document.body.classList.remove('busy'); } },
+  fail: function (t) { if (this.said) return; this.said = 1; document.body.className = 'failed'; document.getElementById('wait-text').textContent = t; document.getElementById('wait-retry').hidden = false; } };
+window.addEventListener('error', function (e) { if (e.target && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK')) loading.fail('Part of the page did not load. Check your connection, then try again.'); else if (/loading|busy/.test(document.body.className)) loading.fail('Something went wrong while starting. Try again, or try another browser.'); }, true);
+(function () { try { var c = document.createElement('canvas'); if (!c.getContext('webgl2')) loading.fail('This page draws in 3D, and WebGL 2 isn’t available in this browser. Turn on hardware acceleration in its settings, or try another browser.'); } catch (e) { loading.fail('This page draws in 3D, and WebGL 2 isn’t available in this browser.'); } })();
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
