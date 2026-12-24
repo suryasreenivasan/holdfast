@@ -159,9 +159,9 @@ export class Geo {
   bar(a, b, w, h, up = [0, 1, 0]) {
     const A = V3(...a), B = V3(...b), d = B.clone().sub(A), l = d.length(); d.normalize(); let s = V3(...up).cross(d); if (s.lengthSq() < 1e-6) s = V3(1, 0, 0).cross(d); s.normalize(); const t = d.clone().cross(s), m = new THREE.Matrix4().makeBasis(s, t, d).setPosition(A.add(B).multiplyScalar(.5)); return this.box(0, 0, 0, w, h, l, m);
   }
-  /** Walls of a prism: `ring` is a list of [x, z] going anticlockwise seen from above, `round` smooths its corners. */
+  /** Walls of a prism: `ring` is a list of [x, z] in either direction, `round` smooths its corners. */
   prism(ring, y0, y1, { cap = true, round = false, floor = false } = {}) {
-    const n = ring.length; let s = 0;
+    const n = ring.length; let s = 0, area = 0; ring.forEach((q, i) => { const b = ring[(i + 1) % n]; area += q[0] * b[1] - b[0] * q[1]; }); if (area < 0) ring = [...ring].reverse(); // so that every wall faces outwards
     if (round) { const nr = ring.map((q, i) => { const a = ring[(i + n - 1) % n], b = ring[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; }), k = this.k;
       for (let i = 0; i <= n; i++) { const q = ring[i % n], r = nr[i % n]; if (i) s += Math.hypot(q[0] - ring[i - 1][0], q[1] - ring[i - 1][1]); this.vert(q[0], y0, q[1], -r[0], 0, -r[1], s, y0); this.vert(q[0], y1, q[1], -r[0], 0, -r[1], s, y1); if (i) this.i.push(k + i * 2 - 2, k + i * 2 - 1, k + i * 2 + 1, k + i * 2 - 2, k + i * 2 + 1, k + i * 2); }
     } else for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; this.quad([b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [s, y0]); s += Math.hypot(a[0] - b[0], a[1] - b[1]); }

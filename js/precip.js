@@ -34,7 +34,7 @@ export class Weather {
     const set = (o, n, on) => { o.geometry.instanceCount = Math.round(o.geometry.max * clamp(n) * k); o.visible = on && o.geometry.instanceCount > 0; };
     alpha.value = 1; this.rain.material.uniforms.uAlpha = this.ra ??= { value: 0 }; this.snow.material.uniforms.uAlpha = this.sa ??= { value: 0 }; this.debris.material.uniforms.uAlpha = this.da ??= { value: 0 }; this.splash.material.uniforms.uAlpha = this.pa ??= { value: 0 };
     this.ra.value = .15 + .22 * s.rain; set(this.rain, s.rain, s.rain > .02); this.sa.value = .85; set(this.snow, s.snowfall, s.snowfall > .02);
-    const d = smooth(24, 50, s.wind); this.da.value = .9; near.value = 1; set(this.debris, d, d > .02); this.pa.value = s.rain; this.at.value.set(place.splash ? place.splash[0] : 0, place.splash ? place.splash[2] : 0, place.splash ? place.splash[1] : 0); set(this.splash, s.rain, !!place.splash && s.rain > .05);
+    const d = smooth(24, 50, s.wind); this.da.value = .9; near.value = 1; set(this.debris, d, d > .02 && place.litter !== false); this.pa.value = s.rain; this.at.value.set(place.splash ? place.splash[0] : 0, place.splash ? place.splash[2] : 0, place.splash ? place.splash[1] : 0); set(this.splash, s.rain, !!place.splash && s.rain > .05);
   }
 }
 

@@ -1,5 +1,5 @@
 // Trees, shrubs and grass that bend with the wind, drop their leaves in the cold and carry snow.
-import { THREE, U, V3, Geo, material, random, mix } from './kit.js';
+import { THREE, U, V3, Geo, NOISE, AIR, airUniforms, material, random, mix } from './kit.js';
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const rgb = (r, g, b) => `rgb(${r | 0},${g | 0},${b | 0})`;
 let leafTex, needleTex;
@@ -39,9 +39,20 @@ export function trees(list) {
   return out;
 }
 
-/** Grass blades. `where(x, z)` says whether grass grows there; `area` = [x0, x1, z0, z1]. */
-export function grass(n, area, where, h = .11) {
-  const one = new THREE.BufferGeometry(), p = [], r = random(31), nor = [], uv = []; for (let i = 0; i < 6; i++) { const a = r(6.283), x = r(-.07, .07), z = r(-.07, .07), l = r(.6, 1.1), dx = Math.cos(a) * .006, dz = Math.sin(a) * .006, bx = r(-.35, .35) * l, bz = r(-.35, .35) * l; p.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + bx * .1, l, z + bz * .1); for (let j = 0; j < 3; j++) { nor.push(0, 1, 0); uv.push(0, j === 2 ? 1 : 0); } } one.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); one.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); one.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const m = new THREE.InstancedMesh(one, material({ color: '#687f3a', cut: 0, side: THREE.DoubleSide, roughness: .7, ao: false, porous: .15, move: 'float gh=uv.y; float s=length(uWind); float gu=.6+.4*sin(uTime*3.1+r.x*.9+r.z*.7)+.25*sin(uTime*7.3+r.x*2.1); w+=uWind/max(s,.1)*min(s*.004,.12)*gu*gh; w.y-=min(s*.0016,.05)*gh*gu; w.y-=uSnow2*.10;', vhead: 'uniform float uSnow; \n#define uSnow2 uSnow\n', surf: 'wn=vec3(0.,1.,0.); gn=wn; diffuseColor.rgb*=mix(.42,1.2,vUvM.y)*(.75+.6*tex(vRp.xz*.07)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.27,.11),smoothstep(.55,.8,tex(vRp.xz*.31+.3))*.5+uHeat*.35);' }), n);
-  const o = new THREE.Object3D(); let k = 0; for (let i = 0; i < n * 3 && k < n; i++) { const x = r(area[0], area[1]), z = r(area[2], area[3]); if (!where(x, z)) continue; o.position.set(x, 0, z); o.rotation.y = r(6.283); o.scale.set(1.3, h * r(.6, 1.25), 1.3); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); } m.count = m.userData.full = k; m.receiveShadow = true; m.frustumCulled = false; return m;
+/** Grass blades, lit once per corner because they are only a pixel or two wide. `where(x, z)` says whether grass grows there; `area` = [x0, x1, z0, z1]; `sun` is the light that casts the shadows. */
+export function grass(n, area, where, sun, h = .11) {
+  const one = new THREE.BufferGeometry(), p = [], r = random(31), uv = []; for (let i = 0; i < 4; i++) { const a = r(6.283), x = r(-.09, .09), z = r(-.09, .09), l = r(.6, 1.1), dx = Math.cos(a) * .0095, dz = Math.sin(a) * .0095, bx = r(-.35, .35) * l, bz = r(-.35, .35) * l; p.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + bx * .1, l, z + bz * .1); uv.push(0, 0, 0, 0, 0, 1); } one.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); one.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const uniforms = { ...airUniforms(), uHeat: U.uHeat, uCutA: U.uCutA, uCutB: U.uCutB, uCut: U.uCut, tSh: { get value() { return sun.shadow.map ? sun.shadow.map.depthTexture : null; } }, mSh: { get value() { return sun.shadow.matrix; } } };
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms, vertexShader: `precision highp sampler2DShadow; ${NOISE}${AIR} uniform sampler2DShadow tSh; uniform mat4 mSh; uniform vec3 uWind,uCutA,uCutB; uniform float uSnow,uWet,uHeat,uCut; varying vec3 vC;
+    void main(){ vec3 r=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz,w=r; float gh=uv.y,s=length(uWind),gu=.6+.4*sin(uTime*3.1+r.x*.9+r.z*.7)+.25*sin(uTime*7.3+r.x*2.1); w+=uWind/max(s,.1)*min(s*.004,.12)*gu*gh; w.y-=min(s*.0016,.05)*gh*gu+uSnow*.10;
+      vec3 c=pow(vec3(.408,.498,.227),vec3(2.2))*mix(.42,1.2,gh)*(.75+.6*textureLod(tNoise,r.xz*.07,0.).r); c=mix(c,vec3(.30,.27,.11),smoothstep(.55,.8,textureLod(tNoise,r.xz*.31+.3,0.).r)*.5+uHeat*.35); c*=1.-.2*uWet; c=mix(c,vec3(.86,.9,.95),uSnow*.8);
+      vec4 q=mSh*vec4(w+vec3(0.,.03,0.),1.); float sh=1.; if(all(lessThan(abs(q.xyz-.5),vec3(.5)))) sh=texture(tSh,vec3(q.xy,q.z-.0004));
+      vC=c*(uSunCol*2.3*max(uSunDir.y,0.)*sh+(uHor*.5+uZen*.5)*.95); vC=murk(vC,cameraPosition,w); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
+      if(uCut>0.&&all(greaterThan(r,uCutA))&&all(lessThan(r,uCutB))) gl_Position=vec4(2.,2.,2.,1.); }`,
+    fragmentShader: `varying vec3 vC; void main(){ gl_FragColor=vec4(vC,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+  const m = new THREE.InstancedMesh(one, mat, n);
+  const o = new THREE.Object3D(); let k = 0; for (let i = 0; i < n * 3 && k < n; i++) { const x = r(area[0], area[1]), z = r(area[2], area[3]); if (!where(x, z)) continue; o.position.set(x, 0, z); o.rotation.y = r(6.283); o.scale.set(1.3, h * r(.6, 1.25), 1.3); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); } m.count = m.userData.full = k; m.frustumCulled = false; return m;
 }

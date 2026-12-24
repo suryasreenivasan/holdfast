@@ -127,7 +127,7 @@ export default function build(world) {
   const T = [{ x: 15.2, z: -3.5, h: 10, kind: 'oak', seed: 3 }, { x: -13, z: -7.5, h: 12, kind: 'oak', seed: 8 }, { x: 10.5, z: -10, h: 15, kind: 'pine', seed: 4 }, { x: -3.2, z: -11, h: 14, kind: 'pine', seed: 5 }, { x: -15, z: 11, h: 8, kind: 'oak', seed: 21, dense: .8 }]; const R = random(5);
   for (const [x, z, h] of [[3.7, 4.95, .75], [4.6, 5, .85], [5.5, 4.95, .7], [6.4, 5.1, .8], [7.2, 3.4, .9], [7.25, 1.6, .8], [-.95, 7.4, .7], [-1.0, 8.2, .6], [3.5, 6.9, .7]]) T.push({ x, z, h, kind: 'shrub', seed: x * 31 + z * 7, leaf: 'needle' });
   for (let i = 0; i < 16; i++) T.push({ x: (i - 8) * 25 + R(-5, 5) + 13, z: R() > .5 ? R(33, 38) : R(-16, -28), h: R(8, 14), kind: R() > .55 ? 'oak' : 'pine', seed: i * 7 + 40, dense: .38 }); for (let i = 0; i < 46; i++) T.push({ x: (i - 23) * 11 + R(-4, 4), z: -48 - R(26), h: R(13, 20), kind: i % 3 ? 'pine' : 'oak', seed: i + 90, dense: .16 });
-  const wood1 = trees(T); yard.add(wood1); const lawn = grass(26000, [-16, 16, 4, 14.2], (x, z) => !drive(x, z) && !walk(x, z) && !near(x, z)); yard.add(lawn);
+  const wood1 = trees(T); yard.add(wood1); const lawn = grass(12000, [-16, 16, 4, 14.2], (x, z) => !drive(x, z) && !walk(x, z) && !near(x, z), world.sun); yard.add(lawn);
   // power line
   { const g = new Geo(); for (let i = -5; i <= 5; i++) { const x = i * 38 + 12; g.tube([[x, -.2, 31.5], [x, 9.5, 31.5]], q => .15 - q * .05, 8); g.box(x, 8.9, 31.5, .1, .12, 2.2); for (const z of [-1, 0, 1]) { const pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push([x + 38 * t, 9.05 - 1.1 * 4 * t * (1 - t), 31.5 + z * .95]); } g.tube(pts, .014, 4); } } yard.add(g.mesh(material({ color: '#5f5449', roughness: .95, ao: false }))); }
 

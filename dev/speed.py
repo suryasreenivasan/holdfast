@@ -1,12 +1,11 @@
-"""python dev/speed.py [house|bridge|burj] [level] : milliseconds per frame in the heaviest weather, on this computer's graphics chip, at 1366 x 768."""
+"""python dev/speed.py [house|bridge|burj] [weather]: the frame rate a visitor gets, after the page has settled on a quality level, at 1366 x 768 on this computer's graphics chip."""
 import sys
 from edge import Page
-name = sys.argv[1] if len(sys.argv) > 1 else "bridge"; level = sys.argv[2] if len(sys.argv) > 2 else "2"
-RUN = """(async()=>{const h=holdfast,w=h.world,gl=w.r.getContext(),px=new Uint8Array(4),sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);h.hold(6);
-const out=[];for(let i=0;i<3;i++){sync();const a=performance.now();for(let n=0;n<16;n++){w.update(.016);h.S.update(.016,w.t);w.render();}sync();out.push((performance.now()-a)/16);}return +out.sort((a,b)=>a-b)[1].toFixed(1)})()"""
-with Page(f"index.html#{name}", size=(1366, 768), limit=80) as p:
-    p.wait("document.body.dataset.ready", 60); print(name, "level", level, p.js("(()=>{const g=holdfast.world.r.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()"))
-    p.js(f"holdfast.hold(.1);holdfast.world.setLevel({level})")
-    for kind in ("clear", "hurricane", "snow", "fog"):
-        p.js(f"holdfast.setKind('{kind}',1)"); print(f"  {kind:10} {p.js(RUN)} ms a frame", flush=True)
-    print(p.js("JSON.stringify(holdfast.world.r.info.render)"))
+name = sys.argv[1] if len(sys.argv) > 1 else "bridge"; kinds = sys.argv[2:] or ["clear", "hurricane"]
+with Page(f"index.html#{name}", size=(1366, 768), limit=58) as p:
+    p.wait("document.body.dataset.ready", 40)
+    p.js("window.T=[];(function f(n){requestAnimationFrame(f);T.push(n)})(performance.now());0")
+    for kind in kinds:
+        p.js(f"holdfast.setKind('{kind}',1)"); p.js("new Promise(r=>setTimeout(r,7000))"); p.js("T.length=0"); p.js("new Promise(r=>setTimeout(r,3500))")
+        d = sorted(p.js("T.slice(1).map((t,i)=>t-T[i])")); st = p.js("holdfast.state()")
+        print(f"{name:7}{kind:10} {1000 / (sum(d) / len(d)):5.0f} frames a second, slowest 1 in 20: {d[int(len(d) * .95)]:.0f} ms, quality level {st['level']} of 6", flush=True)
