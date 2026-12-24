@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Holdfast: how buildings stand up to weather</title>
-<meta name="description" content="Send wind, rain, lightning and hurricanes at the Golden Gate Bridge, the Burj Khalifa and an ordinary house, and see the parts that keep each one standing.">
+<meta name="description" content="Send wind, rain, lightning and hurricanes at the Golden Gate Bridge, the Eiffel Tower, the Great Pyramid and more, and see what keeps each one standing.">
 <meta name="theme-color" content="#20333d">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Holdfast: how buildings stand up to weather">
-<meta property="og:description" content="Send wind, rain, lightning and hurricanes at the Golden Gate Bridge, the Burj Khalifa and an ordinary house, and see the parts that keep each one standing.">
+<meta property="og:description" content="Send wind, rain, lightning and hurricanes at the Golden Gate Bridge, the Eiffel Tower, the Great Pyramid and more, and see what keeps each one standing.">
 <meta property="og:url" content="https://suryasreenivasan.github.io/holdfast/">
 <meta property="og:image" content="https://suryasreenivasan.github.io/holdfast/docs/share.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -20,13 +20,14 @@
 </head>
 <body class="loading">
 <canvas id="view" tabindex="0" role="application" aria-label="3D view. Arrow keys turn it, plus and minus zoom, Home resets the view."></canvas>
+<div id="reel" role="group" aria-label="Film made in Blender"><video playsinline muted preload="none" width="1280" height="720"></video></div>
 <div id="spots" aria-hidden="true"></div>
 <div id="wait" role="status"><div class="bar"><i id="wait-bar"></i></div><p id="wait-text">Getting ready</p><a id="wait-retry" href="" hidden>Try again</a></div>
 <noscript><div id="nojs">Holdfast needs JavaScript to draw its 3D scenes.</div></noscript>
 <header>
   <h1>Holdfast</h1>
-  <nav id="places" aria-label="Choose a structure"><button data-place="house">House</button><button data-place="bridge">Golden Gate <span>Bridge</span></button><button data-place="burj">Burj Khalifa</button></nav>
-  <div class="links"><button id="about-open">Sources</button><a href="https://suryasreenivasan.github.io/">More projects</a></div>
+  <nav id="places" aria-label="Choose a structure"><button data-place="house">House</button><button data-place="bridge">Golden Gate <span>Bridge</span></button><button data-place="burj">Burj <span>Khalifa</span></button><button data-place="eiffel">Eiffel <span>Tower</span></button><button data-place="pisa"><span>Tower of </span>Pisa</button><button data-place="pyramid"><span>Great </span>Pyramid</button></nav>
+  <div class="links"><button id="hide" title="Hide everything but the picture (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.500 6.200A9.500 9.500 0 0 1 12 6c5 0 8.500 4 9.500 6a14 14 0 0 1-2.700 3.400M6.500 7.700A14 14 0 0 0 2.500 12c1 2 4.500 6 9.500 6a9.600 9.600 0 0 0 4-.900M9.900 10a3 3 0 0 0 4.200 4.200"/></svg><span>Hide panels</span></button><button id="about-open">Sources</button><a href="https://suryasreenivasan.github.io/"><span>More&nbsp;</span>projects</a></div>
 </header>
 <main id="card" aria-live="off">
   <button id="fold" aria-expanded="true" aria-controls="inside"><span>Hide</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -34,13 +35,13 @@
 </main>
 <p id="chip" hidden></p>
 <button id="mend" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></svg>Restore</button>
+<div id="tools" role="group" aria-label="Picture"><button id="play" hidden></button><button id="live" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.500v9l8 4.500 8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>Back to 3D</button><button id="again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></svg>Play again</button><button id="unhide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12c1-2 4.500-6 9.500-6s8.500 4 9.500 6c-1 2-4.500 6-9.500 6s-8.500-4-9.500-6z"/><circle cx="12" cy="12" r="3"/></svg>Show panels</button></div>
 <section id="sky" aria-label="Weather">
   <div id="kinds" role="group" aria-label="Choose the weather"></div>
   <div id="power"><label for="k">Strength</label><input id="k" type="range" min="0" max="100" step="1" value="55"><output id="reading" for="k"></output></div>
 </section>
 <p id="spoken" class="sr" aria-live="polite"></p>
 <dialog id="about" aria-labelledby="about-title"><form method="dialog"><button class="shut" aria-label="Close">Close</button></form><h2 id="about-title">Sources and limits</h2><div id="about-body"></div></dialog>
-<dialog id="film" aria-labelledby="film-title"><form method="dialog"><button class="shut" aria-label="Close">Close</button></form><h2 id="film-title"></h2><video controls playsinline muted preload="none" width="1280" height="720"></video><p></p></dialog>
 <script>
 window.loading = { said: 0, step: function (t, p) { document.getElementById('wait-text').textContent = t; document.getElementById('wait-bar').style.width = Math.round(p * 100) + '%'; }, done: function () { if (!this.said) { document.body.classList.remove('loading'); document.body.classList.remove('busy'); } },
   fail: function (t) { if (this.said) return; this.said = 1; document.body.className = 'failed'; document.getElementById('wait-text').textContent = t; document.getElementById('wait-retry').hidden = false; } };

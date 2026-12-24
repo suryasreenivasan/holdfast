@@ -122,16 +122,19 @@ class BridgeWind(Bridge):
     def fields(s, bpy, sc, fps):
         w = s.field(bpy, sc, "WIND", (0, -600, 80), (-math.pi / 2, 0, -.12), 300, noise=2, flow=0, seed=2); t = s.field(bpy, sc, "TURBULENCE", (0, 0, 70), strength=340, size=30, flow=0)
 class BridgeQuake(Bridge):
+    """0.815 on the scale is magnitude 8.3, the earthquake the strengthening is designed for: nothing lets go below it. The road goes first beside the towers, which it knocks against."""
     size = 6
+    def road(s, x): u = min(1, abs(abs(x) - HALF) / 600); return .865 + .115 * u, 1.3 + 7.0 * u
     def when(s, g, c, b, r):
-        j, x, y = r.uniform(-1, 1), c[0], c[1]
+        j, x, y = r.uniform(-1, 1), c[0], c[1]; T, D = s.road(x)
+        if g == "deck": return min(T + .008 * j, .99), D + .35 * abs(j)
+        if s.light(g): t = min(.82 + .35 * r.uniform(), T - .012); return t, min(.6 + 5 * r.uniform(), D)
         if g == "span": t = .945 + .02 * j; return t, 1.6 + 1.5 * r.uniform()
         if g == "bent": t = .955 + .02 * j + .012 * (y < 34); return min(t, .995), 2.6 + 1.3 * r.uniform() + .9 * (y < 34)
         if g == "over": t = .955 + .015 * j; return t, 2.4 + 1.2 * r.uniform()
         if g == "arch": u = abs(x - 1046) / 48; t = .955 + .03 * u; return t, 2.2 + 1.6 * u + .2 * abs(j)
         if g == "north": t = .965 + .02 * j; return t, 2.4 + 2.2 * r.uniform()
         if g == "post": t = .975 + .015 * j; return min(t, .995), 3.6 + 1.6 * r.uniform() + .8 * (y < 34)
-        if s.light(g): t = .80 + .4 * r.uniform(); return (t, 1 + 6 * r.uniform()) if t < .97 else (9, 0)
         return 9, 0
     def gravity(s, t): a = push(t + 1.2, s.size); q = [float(np.clip(v, -7, 7)) for v in a]; return q[0] * .6, q[1] * .6, -9.81 + q[2] * .3
 class BridgeWater(Bridge):
@@ -178,5 +181,126 @@ class BurjWater(Burj):
     def when(s, g, c, b, r): return (.16 + .30 * r.uniform(), .5 + 3 * r.uniform()) if g == "pod" else (9, 0)
     def fields(s, bpy, sc, fps): w = s.field(bpy, sc, "WIND", (0, -900, 5), (-math.pi / 2, 0, 0), 2300, noise=6, flow=0, seed=2); s.fade(w, fps, [(0, 2600), (6, 1500), (15, 200)]); s.field(bpy, sc, "TURBULENCE", (0, 0, 5), strength=900, size=20, flow=0)
 burj_wind, burj_quake, burj_water = BurjWind(), BurjQuake(), BurjWater()
+
+# ---------- the Eiffel Tower (imagined) ----------
+def table(T): return lambda y: float(np.interp(y, *zip(*T)))
+LEG = table([(0, 62.4), (14, 55), (28, 47.6), (43, 40.2), (57, 33.6), (116, 18.4)]); BAY = table([(0, 37.6), (14, 32), (28, 26.8), (43, 21.8), (57, 17.4), (116, 7.4)])
+class Eiffel(Plan):
+    seconds, scale, unit = 19, 6, .02
+    solids = [((0, 0, -5), (4000, 4000, 10), 0)] + [((a * (LEG(y) + BAY(y)) / 2, b * (LEG(y) + BAY(y)) / 2, y), ((LEG(y) - BAY(y)) * .8,) * 2 + (9.6,), 0) for y in (5, 15, 25, 35, 45) for a in (1, -1) for b in (1, -1)] + [((a * 26, 0, 56), (17, 68, 2.4), 0) for a in (1, -1)] + [((0, a * 26, 56), (35, 17, 2.4), 0) for a in (1, -1)]
+    MASS = dict(top=140, shaft=400, leg=500, arch=160, band=200, rail=40, pav=120, kiosk=40)
+    def mass(s, g, size): return s.MASS[g], .05, .12
+class EiffelWind(Eiffel):
+    def when(s, g, c, b, r):
+        j = r.uniform(-1, 1)
+        if g == "kiosk": t = r.uniform(.14, .46); return t, (t - .14) * 5
+        if g == "rail": t = .62 + .5 * r.uniform(); return (t, 1 + 5 * r.uniform()) if t < .97 else (9, 0)
+        if g == "pav": return .90 + .05 * j, 3.5 + 1.5 * r.uniform()
+        if g == "top" and c[1] > 285: return (.84, 2.2) if c[1] > 305 else (.955, 3.6)
+        return 9, 0
+    def fields(s, bpy, sc, fps): s.field(bpy, sc, "WIND", (-900, 0, 150), (0, math.pi / 2, .455), 420, noise=3, flow=0, seed=2); s.field(bpy, sc, "TURBULENCE", (0, 0, 120), strength=360, size=25, flow=0)
+class EiffelQuake(Eiffel):
+    size = 6
+    def when(s, g, c, b, r):
+        j, y = r.uniform(-1, 1), c[1]
+        if g == "top": return {316: (.80, 1.5), 294: (.87, 2.1), 279: (.905, 2.6)}[int(round(y))]
+        if g == "shaft": u = np.clip((270 - y) / 145, 0, 1); return .925 + .055 * u, 2.8 + 1.7 * u + .1 * abs(j)
+        if g == "leg": u = (106 - y) / 40; return .986 + .008 * u, 5.0 + .8 * u + .2 * abs(j)
+        if g == "arch": u = y / 40; return .87 - .05 * u + .01 * j, 1.6 + 1.6 * (1 - u) + .3 * abs(j)
+        if g == "band": return .955 + .01 * j, 3.2 + .8 * abs(j)
+        if g == "rail": t = .76 + .22 * r.uniform(); return t, 1 + 4 * r.uniform()
+        if g == "pav": return .93 + .02 * j, 3 + abs(j)
+        return .95 + .04 * j, 3 + 3 * abs(j)
+    def gravity(s, t): a = push(t + 1.2, s.size); q = [float(np.clip(v, -7, 7)) for v in a]; return q[0] * .55 + (1.1 if t < 11 else 0), q[1] * .55, -9.81 + q[2] * .3
+class EiffelWater(Eiffel):
+    MASS = dict.fromkeys(Eiffel.MASS, 300)
+    def mass(s, g, size): return (45, .5, .5) if g == "kiosk" else (300, .4, .4)
+    def when(s, g, c, b, r):
+        j, y = r.uniform(-1, 1), c[1]
+        if g == "kiosk": return .02 + .06 * r.uniform(), .2 + 1.2 * r.uniform()
+        if g == "arch": return min(.97, .60 + .30 * y / 40 + .04 * j), .6 + 2.5 * r.uniform()
+        if g == "band": return .93 + .03 * j, 2 + 2 * r.uniform()
+        if g in ("rail", "pav"): return .965 + .02 * j, 2 + 3 * r.uniform()
+        return 9, 0
+    def fields(s, bpy, sc, fps): w = s.field(bpy, sc, "WIND", (0, -900, 5), (-math.pi / 2, 0, 0), 1500, noise=5, flow=0, seed=2); s.fade(w, fps, [(0, 2000), (6, 1100), (14, 200)]); s.field(bpy, sc, "TURBULENCE", (0, 0, 5), strength=500, size=20, flow=0)
+eiffel_wind, eiffel_quake, eiffel_water = EiffelWind(), EiffelQuake(), EiffelWater()
+
+# ---------- the Tower of Pisa (imagined: it has come through every earthquake so far) ----------
+class Pisa(Plan):
+    seconds, scale, unit, fit = 13, 1.6, .008, .80
+    solids = [((0, 0, -1), (1500, 1500, 2), 0), ((-70, 34, 13), (92, 33, 26), 0), ((-56, 34, 11), (17, 70, 22), 0)]
+    MASS = dict(drum=900, foot=1200, arcade=220, bell=500, stall=30)
+    def mass(s, g, size): return s.MASS[g], .05, .15
+class PisaWind(Pisa):
+    def when(s, g, c, b, r):
+        j, y = r.uniform(-1, 1), c[1]
+        if g == "stall": t = r.uniform(.05, .34); return t, (t - .05) * 6
+        if g == "arcade": t = 1.12 - .22 * y / 50 - .14 * r.uniform(); return (t, 2 + 5 * r.uniform()) if t < .985 else (9, 0)
+        if g == "bell": t = .93 + .05 * j; return t, 3 + 2 * abs(j)
+        return 9, 0
+    def fields(s, bpy, sc, fps): s.field(bpy, sc, "WIND", (-300, 0, 25), (0, math.pi / 2, .39), 400, noise=3, flow=0, seed=2); s.field(bpy, sc, "TURBULENCE", (0, 0, 20), strength=420, size=8, flow=0)
+class PisaQuake(Pisa):
+    size = 6
+    def when(s, g, c, b, r):
+        j, x, y = r.uniform(-1, 1), c[0], c[1]; i = np.clip((y - 11) / 6.05, 0, 6)
+        if g == "bell": return .76 + .03 * j, 1.3 + .7 * abs(j)
+        if g == "arcade": t = .92 - .10 * y / 50 + .05 * j; return min(t, .985), 1.6 + 2.2 * r.uniform()
+        if g == "drum": t = .945 + .006 * (6 - i) + .004 * j; return min(t, .985), 3.0 + .16 * (6 - i) + .06 * abs(j)
+        if g == "foot": return .985 + .006 * j, 4.4 + .5 * abs(j) - .5 * (x > 0)
+        return .90 + .06 * j, 1 + 4 * r.uniform()
+    def gravity(s, t): a = push(t + 1.2, s.size * (1 if t < 9 else max(0, (11 - t) / 2))); q = [float(np.clip(v, -7, 7)) for v in a]; return q[0] * .5 + (1.3 if t < 7 else 0), q[1] * .5, -9.81 + q[2] * .3
+class PisaWater(Pisa):
+    MASS = dict(drum=700, foot=900, arcade=220, bell=500, stall=30)
+    def mass(s, g, size): return s.MASS[g], .45 if g == "stall" else .3, .4
+    def when(s, g, c, b, r):
+        j, y = r.uniform(-1, 1), c[1]; i = np.clip((y - 11) / 6.05, 0, 6)
+        if g == "stall": t = r.uniform(.035, .09); return t, r.uniform(0, .8)
+        if g == "arcade" and y < 20: return .72 + .06 * j, .6 + 1.5 * r.uniform()
+        if g == "foot": return .90 + .02 * j, 1.8 + .4 * abs(j) - .5 * (c[2] > 0)
+        if g in ("drum", "arcade", "bell"): return min(.985, .915 + .008 * i + .004 * j), 2.3 + .10 * i + .1 * abs(j)
+        return 9, 0
+    def fields(s, bpy, sc, fps):
+        w = s.field(bpy, sc, "WIND", (0, -300, 4), (-math.pi / 2, 0, 0), 900, noise=4, flow=0, seed=4, use_max_distance=True, distance_max=700); s.fade(w, fps, [(0, 1100), (6, 700), (13, 160)]); s.field(bpy, sc, "TURBULENCE", (0, 0, 3), strength=160, size=6, flow=0)
+        s.field(bpy, sc, "FORCE", (0, 0, -1.2), strength=390, shape="PLANE", z_direction="POSITIVE", use_max_distance=True, distance_max=4.4, falloff_power=0)
+pisa_wind, pisa_quake, pisa_water = PisaWind(), PisaQuake(), PisaWater()
+
+# ---------- the Great Pyramid (imagined: single stones did fall in 1992) ----------
+STEP = 138.5 / 104; half = lambda y: 113.4 * (1 - y / 143.6)
+class Pyramid(Plan):
+    seconds, scale, unit, fit = 15, 3, .015, .9
+    solids = [((0, 0, -5), (4000, 4000, 10), 0)] + [((0, 0, (i + .5) * STEP), (2 * half(i * STEP) - 1.8,) * 2 + (STEP,), 0) for i in range(92)]
+    MASS = dict(block=250, cap=2500, bus=900, stall=40)
+    def mass(s, g, size): return s.MASS[g], .04, .10
+    def grip(s, g): return .16 if g == "block" else .22 if g == "cap" else .55
+class PyramidWind(Pyramid):
+    MASS = dict(block=250, cap=2500, bus=62, stall=40)
+    def when(s, g, c, b, r):
+        if g == "stall": t = r.uniform(.05, .36); return t, (t - .05) * 6
+        if g == "bus": t = r.uniform(.74, .97); return t, 1.5 + (t - .74) * 14
+        return 9, 0
+    def fields(s, bpy, sc, fps):
+        s.field(bpy, sc, "WIND", (-500, 0, 5), (0, math.pi / 2, .37), 420, noise=3, flow=0, seed=2); s.field(bpy, sc, "TURBULENCE", (0, 0, 3), strength=420, size=8, flow=0)
+        u = s.field(bpy, sc, "FORCE", (0, 0, 0), strength=6200, shape="PLANE", z_direction="POSITIVE", use_max_distance=True, distance_max=4, falloff_power=0); s.fade(u, fps, [(0, 5200), (4, 4200), (6, 0)])
+class PyramidQuake(Pyramid):
+    size = 6
+    def when(s, g, c, b, r):
+        j, y = r.uniform(-1, 1), c[1]
+        if g == "block": return .43 + .54 * r.uniform() ** .55, .7 + 6 * r.uniform()
+        if g == "cap": u = np.clip((137 - y) / 14, 0, 1); return .87 + .10 * u + .008 * j, 1.8 + 2.6 * u + .3 * abs(j)
+        return 9, 0
+    def gravity(s, t): a = push(t + 1.2, s.size); q = [float(np.clip(v, -8, 8)) for v in a]; return q[0] * .8, q[1] * .8, -9.81 + q[2] * .35
+class PyramidWater(Pyramid):
+    MASS = dict(block=300, cap=2500, bus=60, stall=40)
+    def mass(s, g, size): return s.MASS[g], .5 if g in ("bus", "stall") else .3, .5
+    def when(s, g, c, b, r):
+        j, y = r.uniform(-1, 1), c[1]
+        if g == "stall": return r.uniform(.01, .03), r.uniform(0, .8)
+        if g == "bus": return r.uniform(.03, .07), r.uniform(0, .8)
+        if g == "block" and y < 40: return min(.98, (y + 4) / 45 + .06 * r.uniform()), .5 + 3 * r.uniform()
+        return 9, 0
+    def fields(s, bpy, sc, fps):
+        w = s.field(bpy, sc, "WIND", (0, -900, 4), (-math.pi / 2, 0, .25), 420, noise=5, flow=0, seed=2); s.fade(w, fps, [(0, 620), (6, 380), (15, 90)]); s.field(bpy, sc, "TURBULENCE", (0, 0, 3), strength=160, size=12, flow=0)
+        s.field(bpy, sc, "FORCE", (0, 0, -1.2), strength=640, shape="PLANE", z_direction="POSITIVE", use_max_distance=True, distance_max=5.2, falloff_power=0)
+pyramid_wind, pyramid_quake, pyramid_water = PyramidWind(), PyramidQuake(), PyramidWater()
 
 house_wind, house_quake, house_water = HouseWind(), HouseQuake(), HouseWater()

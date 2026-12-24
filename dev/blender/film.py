@@ -34,7 +34,7 @@ class N:
         if alpha is not None: o = s.add("ShaderNodeMixShader", {0: alpha, 1: s.add("ShaderNodeBsdfTransparent").outputs[0], 2: o}).outputs[0]
         s.t.links.new(o, s.add("ShaderNodeOutputMaterial").inputs[0])
 def surface(key, q):
-    m = bpy.data.materials.new(key or "plain"); m.use_nodes = True; n = N(m); r = n.attr("rest").outputs[1]; uv = n.attr("uv").outputs[1]; c, rough, bump, metal = (*q["col"],), q["rough"], None, q["metal"]; tint = "tint" in q["at"] and not q["map"]
+    m = bpy.data.materials.new(key or "plain"); m.use_nodes = True; n = N(m); r = n.attr("rest").outputs[1]; uv = n.attr("uv").outputs[1]; c, rough, bump, metal, hole = (*q["col"],), q["rough"], None, q["metal"], None; tint = "tint" in q["at"] and not q["map"]
     base = n.attr("tint").outputs[0] if tint else (*c, 1); big = n.noise(r, .35); fine = n.noise(r, 6, 4); shade = lambda b, lo, hi, f: n.mix(1, b, n.ramp(f, [(.3, (lo,) * 3), (.7, (hi,) * 3)]), "MULTIPLY")
     z = n.add("ShaderNodeSeparateXYZ", {0: r}).outputs[2]
     if key == "siding" or key == "far": lap = n.math("FRACT", n.math("DIVIDE", z, .15)); base = shade(shade(base, .82, 1.06, big), .9, 1.04, n.noise(r, 3, 4, (1, 1, 14))); base = n.mix(n.math("LESS_THAN", lap, .09), base, (.10, .12, .13)); bump = n.bump(lap, .8, .015)
@@ -49,6 +49,7 @@ def surface(key, q):
     elif key == "earth": base = F.earth(n, r); rough = 1; bump = n.bump(n.noise(r, .05, 6), .6, 4)
     elif key == "tower": base, rough, metal, bump = F.tower(n, r, uv)
     elif key == "city": base = F.city(n, r, base)
+    elif key in F.own: base, bump, hole = F.mat(key, n, r, uv, base, n.attr("tint").outputs[3])
     elif not metal: base = shade(shade(base, .80, 1.08, big), .92, 1.05, fine)
     if q["map"]:
         t = n.add("ShaderNodeTexImage", {0: uv}, image=bpy.data.images.load(str(OUT / f"leaf-{name}-{q['i']}.png"))); lit = n.attr("tint"); nr = n.add("ShaderNodeVectorMath", {0: lit.outputs[1], 1: (2, 2, 2), 2: (-1, -1, -1)}, operation="MULTIPLY_ADD").outputs[0]; s = n.add("ShaderNodeSeparateXYZ", {0: nr}); nr = n.add("ShaderNodeCombineXYZ", {0: s.outputs[0], 1: n.math("MULTIPLY", s.outputs[2], -1), 2: s.outputs[1]}).outputs[0]
@@ -57,7 +58,9 @@ def surface(key, q):
     wet = F.wet if key not in ("glass", "batt") else 0; base = n.mix(1, base, (1 - .42 * wet,) * 3, "MULTIPLY"); inp = {"Base Color": base, "Roughness": rough if hasattr(rough, "links") else rough * (1 - .55 * wet), "Metallic": metal}
     if key not in ("glass", "tower", "city") and not metal: inp["Specular IOR Level"] = 0       # few samples a frame: faint reflections would only show as white dots
     if bump is not None: inp["Normal"] = bump
-    n.end(n.add("ShaderNodeBsdfPrincipled", inp).outputs[0]); return m
+    n.end(n.add("ShaderNodeBsdfPrincipled", inp).outputs[0], hole)
+    if hole is not None: m.surface_render_method = "DITHERED"
+    return m
 
 # ---------- the model ----------
 class Body:

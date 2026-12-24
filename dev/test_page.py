@@ -1,7 +1,9 @@
-"""python dev/test_page.py [start|words|house|bridge|burj|seen-house|seen-bridge|seen-burj|hurt-house|hurt-bridge|hurt-burj|films|sizes|keys|calm] : checks the page in a headless browser. Each part takes under a minute; name one or more, or none for all."""
+"""python dev/test_page.py [parts] : checks the page in a headless browser. Each part takes under a minute; name one or more, or none for all.
+Parts: start, words, sizes, keys, calm, a place (house, bridge, burj, eiffel, pisa, pyramid), seen-, hurt- or films- with a place."""
 import sys, time
 from edge import Page
 bad = 0
+PLACES = ("house", "bridge", "burj", "eiffel", "pisa", "pyramid")
 def ok(name, good, what=""):
     global bad; bad += not good; print(("ok    " if good else "FAIL  ") + name + (f"  ({what})" if what and not good else ""), flush=True)
 READY = "document.body.dataset.ready"; WAIT = "document.getElementById('wait-text').textContent"
@@ -65,28 +67,36 @@ def hurt(name):
             p.js(f"holdfast.setKind('{kind}',{strong});holdfast.hold(12,.05)"); a = p.js("[holdfast.S.harm(),document.getElementById('mend').hidden,document.getElementById('chip').hidden?'':document.getElementById('chip').textContent,holdfast.S.wreck.loose]"); ok(f"{name}: the strongest {kind} does damage ({a[0]:.0%} of the pieces)", a[0] > (.5 if name == "house" else .02), a); ok(f"{name}: and the page says it is an example", any(w in a[2] for w in ("not a prediction", "Imagined", "Movie")), a[2][:80])
             p.js("document.getElementById('mend').click();holdfast.hold(9,.05)"); a = p.js("[holdfast.S.harm(),holdfast.state().kind,document.getElementById('mend').hidden,holdfast.S.wreck.loose,Math.max(...Array.from(holdfast.S.wreck.d).filter((v,i)=>i%12<3).map(Math.abs))]"); ok(f"{name}: Restore puts every piece back after the {kind}", a[0] == 0 and a[1] == "clear" and a[2] is True and a[3] == 0 and a[4] == 0, a)
         quiet(p, f"{name} breaking")
-def films():
-    """Every film opens from its own button, plays, says what it is, and closes again."""
-    with Page("index.html#house", size=(1100, 700), limit=85) as p:
-        p.wait(READY, 50); ok("the film player starts closed and loads nothing", p.js("!document.getElementById('film').open&&!document.querySelector('#film video').src"))
-        for name, kinds in p.js("import('/js/features.js').then(m=>Object.entries(m.FILMS).map(([k,v])=>[k,Object.keys(v)]))"):
-            p.js(f"holdfast.open('{name}')"); p.wait(f"holdfast.state().id==='{name}'&&document.body.className===''", 30)
-            for kind in kinds:
-                p.js(f"document.querySelector('[data-kind={kind}]').click();document.querySelector('#card .film').click()"); p.wait("document.querySelector('#film video').currentTime>.3", 20)
-                r = p.js("(v=>[v.videoWidth,v.duration,v.error,document.querySelector('#film p').textContent,document.getElementById('film').open])(document.querySelector('#film video'))"); ok(f"{name}, {kind}: the film plays", r[0] == 1280 and r[1] > 8 and r[2] is None and r[4], r); ok(f"{name}, {kind}: and is labelled as an example", "not a prediction" in r[3] and "Blender" in r[3], r[3])
-                p.js("document.querySelector('#film .shut').click();new Promise(r=>setTimeout(r,300))"); ok(f"{name}, {kind}: and closes", p.js("!document.getElementById('film').open&&!document.querySelector('#film video').getAttribute('src')"))
-        p.js("document.querySelector('[data-kind=rain]').click()"); ok("no film button where there is no film", p.js("!document.querySelector('#card .film')")); quiet(p, "films")
+def films(name):
+    """Moving the slider to the strength a film shows puts the film in the picture; anything else brings the live picture back."""
+    with Page(f"index.html#{name}", size=(1100, 700), limit=90) as p:
+        p.wait(READY, 50); on = "document.getElementById('reel').classList.contains('on')&&document.querySelector('#reel video').currentTime>.3"; off = f"!document.getElementById('reel').classList.contains('on')"; slide = lambda v: p.js(f"(k=>{{k.value={v};k.dispatchEvent(new Event('input'))}})(document.getElementById('k'))")
+        ok(f"{name}: no film is loaded before it is needed", p.js("!document.querySelector('#reel video').getAttribute('src')")); all_ = p.js(f"import('/js/features.js').then(m=>Object.entries(m.FILMS['{name}']).map(([k,v])=>[k,v[2]]))")
+        for n, (kind, at) in enumerate(all_):
+            p.js(f"document.querySelector('[data-kind={kind}]').click()"); slide(at * 100 - 4); time.sleep(.8); ok(f"{name}, {kind}: no film below its strength", p.js(off)); slide(100)
+            try: p.wait(on, 20)
+            except Exception: pass
+            time.sleep(.2); r = p.js("(v=>[v.videoWidth,v.duration,v.error&&v.error.message,document.getElementById('chip').textContent,v.muted,!document.getElementById('play').hidden&&!document.getElementById('live').hidden,document.getElementById('mend').hidden])(document.querySelector('#reel video'))"); ok(f"{name}, {kind}: the film plays by itself at full strength", p.js(on) and r[0] == 1280 and r[1] > 8 and r[2] is None and r[4], r); ok(f"{name}, {kind}: and says what it is", "Blender" in r[3] and "not a prediction" in r[3], r[3]); ok(f"{name}, {kind}: with buttons to pause it and to leave", r[5] and r[6], r)
+            if n == 0:
+                p.js("document.getElementById('play').click()"); time.sleep(.3); ok("Pause stops the film", p.js("document.querySelector('#reel video').paused") and "Play" in p.js("document.getElementById('play').textContent")); p.js("document.getElementById('live').click()"); time.sleep(1); ok("Back to 3D shows the live picture, already damaged", p.js(off) and p.js("holdfast.S.harm()") > .02 and not p.js("document.getElementById('mend').hidden")); slide(99); time.sleep(.9); ok("and the film does not push itself back in", p.js(off))
+                p.js("document.querySelector('#card .film').click()"); p.wait(on, 20); ok("Watch the film brings it back", p.js(on)); p.js("document.querySelector('#reel video').playbackRate=8"); p.wait("document.querySelector('#reel video').ended", 20); time.sleep(.3); ok("at the end it can be played again", "Play again" in p.js("document.getElementById('play').textContent"))
+                for t, x in (("mousePressed", 380), ("mouseMoved", 470), ("mouseReleased", 470)): p.cmd("Input.dispatchMouseEvent", type=t, x=x, y=380, button="left", buttons=1, clickCount=1)
+                ok("dragging goes back to the live picture", p.js("holdfast.state().film") == "")
+            else: slide(at * 100 - 8); time.sleep(.3); ok(f"{name}, {kind}: turning it down goes back to the live picture", p.js("holdfast.state().film") == "")
+            p.js("holdfast.restore()")
+        p.js("document.querySelector('[data-kind=rain]').click()"); ok(f"{name}: no film button where there is no film", p.js("!document.querySelector('#card .film')")); quiet(p, f"{name} films")
 def sizes():
     with Page("index.html#house", size=(390, 844), mobile=True, limit=75) as p:
         p.wait(READY, 50)
         for w, h in ((390, 844), (320, 568), (740, 360), (820, 1180), (960, 600), (1366, 768), (1920, 1080)):
             p.size(w, h, mobile=w < 900); time.sleep(.7)
-            for step in ("", "holdfast.setKind('hurricane');holdfast.pick('straps')", "holdfast.pick(null)", "holdfast.setKind('hurricane',1);holdfast.hold(6,.1)", "holdfast.S.restore(true);holdfast.setKind('clear')"):
+            for step in ("", "holdfast.setKind('hurricane');holdfast.pick('straps')", "holdfast.pick(null)", "holdfast.setKind('hurricane',1);holdfast.hold(6,.1)", "document.querySelector('#card .film').click();new Promise(r=>{const v=document.querySelector('#reel video');v.addEventListener('playing',()=>setTimeout(()=>{holdfast.hold(.1);r()},80),{once:true})})", "holdfast.hide(true);holdfast.hold(.1)", "holdfast.hide(false);holdfast.S.restore(true);holdfast.setKind('clear');holdfast.hold(.1)"):
                 p.js(step or "0"); q = p.js("""(()=>{const W=innerWidth,H=innerHeight,o=[],see=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&s.visibility!=='hidden'?r:null};
-                for(const e of document.querySelectorAll('header>*,#card,#sky,#chip,#mend')){const r=see(e);if(r&&(r.left<-1||r.right>W+1||r.top<-1||r.bottom>H+1))o.push((e.id||e.tagName)+' sticks out')}
+                for(const e of document.querySelectorAll('header>*,#card,#sky,#chip,#mend,#tools')){const r=see(e);if(r&&(r.left<-1||r.right>W+1||r.top<-1||r.bottom>H+1))o.push((e.id||e.tagName)+' sticks out')}
                 for(const e of document.querySelectorAll('button')){const r=see(e);if(r&&(r.height<43.5||r.width<43.5))o.push(e.textContent.trim().slice(0,14)+' '+Math.round(r.width)+'x'+Math.round(r.height));if(r&&e.scrollWidth>e.clientWidth+1)o.push(e.textContent.trim().slice(0,14)+' is cut off')}
-                const c=see(document.getElementById('card')),s=see(document.getElementById('sky')),hd=see(document.querySelector('header')),pl=see(document.getElementById('places'));if(c.bottom>s.top+1&&c.left<s.right-1&&c.top<s.bottom)o.push('card covers weather');if(c.top<pl.bottom-1&&c.left<pl.right&&c.right>pl.left)o.push('card covers places');const m=see(document.getElementById('mend'));if(m)for(const [n,e] of [['card',c],['weather',s],['places',pl]])if(m.left<e.right-1&&m.right>e.left+1&&m.top<e.bottom-1&&m.bottom>e.top+1)o.push('Restore covers '+n);if(document.documentElement.scrollWidth>W+1)o.push('page scrolls sideways');
-                const b=document.getElementById('inside');if(b.scrollWidth>b.clientWidth+1)o.push('card scrolls sideways');return o})()"""); ok(f"{w}x{h} {'close-up' if 'straps' in step else 'list'}: everything fits and is big enough to press", not q, q[:4])
+                if(document.body.classList.contains('bare')){for(const q of ['header','#card','#sky','#chip','#mend','#spots'])if(see(document.querySelector(q)))o.push(q+' is not hidden');if(!see(document.getElementById('unhide')))o.push('no way back');return o}
+                const c=see(document.getElementById('card')),s=see(document.getElementById('sky')),hd=see(document.querySelector('header')),pl=see(document.getElementById('places'));if(c.bottom>s.top+1&&c.left<s.right-1&&c.top<s.bottom)o.push('card covers weather');if(c.top<pl.bottom-1&&c.left<pl.right&&c.right>pl.left)o.push('card covers places');for(const id of ['mend','tools']){const m=see(document.getElementById(id));if(m)for(const [n,e] of [['card',c],['weather',s],['places',pl]])if(m.left<e.right-1&&m.right>e.left+1&&m.top<e.bottom-1&&m.bottom>e.top+1)o.push(id+' covers '+n)}if(document.documentElement.scrollWidth>W+1)o.push('page scrolls sideways');
+                const b=document.getElementById('inside');if(b.scrollWidth>b.clientWidth+1)o.push('card scrolls sideways');return o})()"""); ok(f"{w}x{h} {'close-up' if 'straps' in step else 'only the picture' if 'hide(true)' in step else 'film' if 'film' in step else 'list'}: everything fits and is big enough to press", not q, q[:4])
         quiet(p, "sizes")
 def keys():
     with Page("index.html", limit=58) as p:
@@ -106,12 +116,15 @@ def keys():
         press("Escape", vk=27); ok("Escape goes back and puts it right", p.js("holdfast.state().focus") is None and p.js("holdfast.S.off.size") == 0); ok("to the same line of the list", p.js("document.activeElement.dataset.f") == "bracing")
         p.js("document.getElementById('k').focus()"); a = p.js("holdfast.state().k"); press("ArrowRight", vk=39); ok("arrows move the slider", p.js("holdfast.state().k") > a)
         p.js("document.getElementById('view').focus()"); time.sleep(2.2); a = p.js("[holdfast.cam.a,holdfast.cam.r]"); press("ArrowLeft", vk=37); press("+", "Equal", 187); b = p.js("[holdfast.cam.a,holdfast.cam.r]"); ok("arrows turn the view and + zooms", a[0] != b[0] and b[1] < a[1], [a, b])
-        x = p.js("holdfast.cam.a"); p.cmd("Input.dispatchMouseEvent", type="mousePressed", x=400, y=400, button="left", clickCount=1, buttons=1); p.cmd("Input.dispatchMouseEvent", type="mouseMoved", x=500, y=400, button="left", buttons=1); p.cmd("Input.dispatchMouseEvent", type="mouseReleased", x=500, y=400, button="left", clickCount=1); ok("dragging turns the view", abs(p.js("holdfast.cam.a") - x) > .2); quiet(p, "keys")
+        x = p.js("holdfast.cam.a"); p.cmd("Input.dispatchMouseEvent", type="mousePressed", x=400, y=400, button="left", clickCount=1, buttons=1); p.cmd("Input.dispatchMouseEvent", type="mouseMoved", x=500, y=400, button="left", buttons=1); p.cmd("Input.dispatchMouseEvent", type="mouseReleased", x=500, y=400, button="left", clickCount=1); ok("dragging turns the view", abs(p.js("holdfast.cam.a") - x) > .2)
+        see = "['header','#card','#sky','#spots'].filter(q=>document.querySelector(q).getClientRects().length).length"; press("h", "KeyH", 72); ok("H hides every panel", p.js(see) == 0 and p.js("holdfast.state().bare")); ok("and the way back has the focus", p.js("document.activeElement.id") == "unhide"); press("Escape", vk=27); ok("Escape brings them back", p.js(see) >= 3 and p.js("document.activeElement.id") == "hide")
+        p.js("document.getElementById('hide').click();holdfast.setKind('quake',.91)"); p.wait("holdfast.S.harm()>.02&&!document.getElementById('again').hidden", 40); p.js("document.getElementById('again').click()"); ok("Play again starts the same weather over", p.js("holdfast.S.harm()") < .02 and p.js("holdfast.state().kind") == "quake"); p.wait("holdfast.S.harm()>.02", 20); ok("and it breaks again", True); quiet(p, "keys")
 def calm():
     with Page("index.html#bridge/hurricane", still=True, size=(960, 600), limit=58) as p:
         p.wait(READY, 45); time.sleep(1); ok("reduced motion is noticed", p.js("holdfast.world.calm") is True); ok("the camera jumps instead of flying", p.js("(()=>{holdfast.pick('bracing');const a=holdfast.cam.r;return new Promise(r=>setTimeout(()=>r(Math.abs(holdfast.cam.r-a)<1e-6),600))})()")); d = p.js("""(async()=>{const h=holdfast,g=h.world.r.getContext(),c=g.canvas,s=()=>{h.world.render();const a=new Uint8Array(c.width*c.height*4);g.readPixels(0,0,c.width,c.height,g.RGBA,g.UNSIGNED_BYTE,a);return a};h.hold(12);const a=s();h.hold(2);const b=s();let d=0;for(let i=0;i<a.length;i+=4)d+=Math.abs(a[i]-b[i]);return d/(a.length/4)})()"""); ok("nothing keeps moving", d < .8, d)
-        p.js("holdfast.setKind('storm',1)"); m = p.js("(()=>{let m=0;for(let i=0;i<800;i++){holdfast.world.update(.05);m=Math.max(m,holdfast.world.flash.intensity)}return m})()"); ok("no lightning flashes", m < .12, m); quiet(p, "calm")
-parts = {**{f"hurt-{n}": (lambda n=n: hurt(n)) for n in ("house", "bridge", "burj")}, **{f"seen-{n}": (lambda n=n: seen(n)) for n in ("house", "bridge", "burj")}, "start": start, "words": words, "house": lambda: place("house"), "bridge": lambda: place("bridge"), "burj": lambda: place("burj"), "films": films, "sizes": sizes, "keys": keys, "calm": calm}
+        p.js("holdfast.setKind('storm',1)"); m = p.js("(()=>{let m=0;for(let i=0;i<800;i++){holdfast.world.update(.05);m=Math.max(m,holdfast.world.flash.intensity)}return m})()"); ok("no lightning flashes", m < .12, m)
+        p.js("holdfast.free();holdfast.setKind('tsunami',1)"); time.sleep(1.2); ok("no film starts by itself", p.js("holdfast.state().film") == "" and p.js("!!document.querySelector('#card .film')")); quiet(p, "calm")
+parts = {**{f"hurt-{n}": (lambda n=n: hurt(n)) for n in PLACES}, **{f"films-{n}": (lambda n=n: films(n)) for n in PLACES}, **{f"seen-{n}": (lambda n=n: seen(n)) for n in PLACES}, "start": start, "words": words, **{n: (lambda n=n: place(n)) for n in PLACES}, "sizes": sizes, "keys": keys, "calm": calm}
 if __name__ == "__main__":
     for n in sys.argv[1:] or parts: print("--", n); parts[n]()
     sys.exit(bool(bad))

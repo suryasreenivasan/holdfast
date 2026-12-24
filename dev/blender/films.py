@@ -12,6 +12,7 @@ N1, N2 = Noise(1), Noise(2)
 class Film:
     samples, rays, look, exposure, wet, lens, near, far, clouds = 12, False, "AgX - Medium High Contrast", 0, 0, 30, .1, 1200, .5
     fps, dust_big, shadows, shadow_size = 24, 1.0, True, .02
+    own = ()                                                                     # materials that a film draws itself, with mat()
     def trim(s, key, P, I): return P, I
     def piece(s, q, key, P, ap): return ap
     def wind(s, t): return None
@@ -135,13 +136,21 @@ class BridgeWater(Film):
         q = (s.fp[:, 0] + t * .55 * (.7 + .6 * s.fp[:, 1])) % 1; top = s.fp[:, 3] > .38; _, _, fr = s.level(s.fx, s.fx * 0, t); z = fr + np.where(top, 142 * (.72 + .34 * s.fp[:, 2]) - 26 * q, 2 + 16 * s.fp[:, 2] - 12 * q); y, _, _ = s.level(s.fx, z, t); r, u = s.face(eye, at); a = s.fp[:, 1] * 6 + q * .8; w = (s.fs * (.5 + 1.1 * q))[:, None]; p = np.c_[s.fx, y + s.fs * (.2 + np.where(top, 1.5, .7) * q) - 6 * q * q, z]; near = np.clip((np.linalg.norm(p - eye, axis=1) - 25) / 60, 0, 1)
         s.crest.put(p, (r * np.cos(a)[:, None] + u * np.sin(a)[:, None]) * w, (u * np.cos(a)[:, None] - r * np.sin(a)[:, None]) * w, np.c_[np.tile([.90, .93, .95], (len(z), 1)), .42 * np.minimum(1, q * 7) * (1 - q) ** 1.3 * near])
     def camera(s, t): k = ease(t / 11); h = s.shake(t, .35 * ease((t - 4) / 1.5)); return lerp([60, 78, 40], [-60, 84, 0], k) + h, lerp([-420, 112, -400], [-400, 138, -450], k) + h
+    def cables(s, X):
+        """The ropes that hold up the road stay behind when it falls."""
+        x = np.arange(-64, 65) * 15.24; a = np.abs(x); u = (a - 640) / 343; top = np.where(a <= 640, 79.6 + 145.9 * (a / 640) ** 2, 225.5 * (1 - u) + 77 * u - 52 * u * (1 - u)); low = np.where(a < 640, 76 - 2 * (x / 640) ** 2, 74 - (a - 640) * .00625) - .3; ok = (np.abs(a - 640) >= 9) & (top > low + 1); P, I = [], []
+        for x, t, l in zip(x[ok], top[ok], low[ok]):
+            for z in (13.7, -13.7):
+                for o in (-.24, .24):
+                    for dx, dz in ((.10, 0), (0, .10)): k = len(P); P += [[x + o - dx, l, z - dz], [x + o + dx, l, z + dz], [x + o + dx, t, z + dz], [x + o - dx, t, z - dz]]; I += [k, k + 1, k + 2, k, k + 2, k + 3]
+        X["Body"](np.array(P), np.array(I), X["surface"]("ropes", dict(i=-1, col=[.45, .055, .02], rough=.5, metal=0, at=[], map=False)), nm="ropes")
 class BridgeWind(BridgeWater):
     """The road coming apart in a Category 5 hurricane."""
-    seconds, lead, haze, wet, exposure, lens = 13, 1.0, .0011, .8, .35, 34
+    seconds, lead, haze, wet, exposure, lens = 13, 1.0, .0008, .8, .35, 34
     fog = (.31, .355, .37); sky = [(.21, .25, .265), (.10, .12, .135)]; light = 1.0; sun = (.7, .8, (.85, .95, 1), (.3, 1, .4)); clouds = 1.1; shadows = False; samples = 8
     def wind(s, t): g = 1 + .1 * math.sin(t * 2.1); return np.array([.12, 0, -.99]) * 66 * g
     def scene(s, X):
-        BridgeWater.scene(s, X); s.gale(5200); C = X["C"]; G = [str(g) for g in X["D"]["groups"]]; r = s.rnd; s.events = []; pos = X["pos"]
+        BridgeWater.scene(s, X); s.cables(X); s.gale(5200); C = X["C"]; G = [str(g) for g in X["D"]["groups"]]; r = s.rnd; s.events = []; pos = X["pos"]
         for i, g in enumerate(G):
             if i and X["thr"][i] <= 2 and g == "deck":
                 y = pos[i, :, 1] + C[i][1]; hit = int(np.argmax(y < 3))
@@ -152,6 +161,23 @@ class BridgeWind(BridgeWater):
     def frame(s, t, ts, eye, at):
         x, z = s.gx, s.gz; run = t * 15; a = np.exp(-(np.abs(x + 60) + np.abs(z + 60)) / 2600); h = a * (N1(x * .011, (z + run) * .021) * 13 + N2(x * .034, (z + run * 1.3) * .055) * 5 + N1(x * .1, (z + run) * .13) * 1.6); f = np.clip(.30 + h * .055 + N2(x * .01, (z + run) * .02) * .3, 0, 1); s.water.put(np.c_[x, h, z]); s.water.me.attributes["tint"].data.foreach_set("color", np.c_[f, f * .5, f, f * 0 + 1].astype(np.float32).ravel()); s.water.me.attributes["uv"].data.foreach_set("vector", np.c_[x, z + run, x * 0 + t].astype(np.float32).ravel()); s.storm(t, eye, at); s.smoke(ts, eye, at, (4, 0, -32))
     def camera(s, t): k = ease(t / 13); h = s.shake(t, .30); return lerp([-40, 80, 0], [30, 58, -10], k) + h * .7, lerp([-420, 96, 330], [-330, 84, 300], k) + h
+
+class BridgeQuake(BridgeWind):
+    """An imagined magnitude 9.5: the road knocks against the towers and falls, from the towers towards the middle."""
+    seconds, lead, haze, wet, exposure, lens = 14, 1.0, .00016, 0, .1, 27
+    fog = (.56, .66, .76); sky = [(.30, .47, .74), (.11, .24, .50)]; light = .8; sun = (3.6, .012, (1, .93, .82), (.50, .62, .66)); clouds = .5; shadows = True; samples = 12; shadow_size = .3
+    def wind(s, t): return None
+    def gale(s, n=0): pass
+    def scene(s, X):
+        BridgeWind.scene(s, X); C = X["C"]; r = s.rnd; tone = (.86, .90, .92)
+        for e in s.events: e[3] = tone if e[1][1] < 30 else (.58, .54, .49); e[4] *= .95
+        for i, g in enumerate(str(g) for g in X["D"]["groups"]):
+            if i and X["thr"][i] <= 2 and g in ("over", "span", "arch", "bent", "north", "post"):
+                for q in range(2): s.events.append([X["when"][i] + r.uniform(0, 1.6), C[i] + r.uniform(-12, 12, 3) * [1, .5, 1], r.uniform(9, 18), (.64, .60, .53), .6, r.uniform(2.5, 4.5)])
+        s.events.sort(key=lambda e: e[0])
+    def frame(s, t, ts, eye, at):
+        x, z = s.gx, s.gz; run = t * 5; a = np.exp(-(np.abs(x + 60) + np.abs(z + 60)) / 2600); q = ease(t / 1.5) * (1 - ease((t - 10) / 3)); h = a * (N1(x * .015, (z + run) * .021) * 2.4 + N2(x * .05, (z + run * 1.3) * .055) * 1.2 + N1(x * .16 + t * 1.5, (z + run) * .16) * (.5 + 1.1 * q)); f = np.clip(.10 + h * .06 + N2(x * .01, (z + run) * .02) * .22, 0, 1); s.water.put(np.c_[x, h, z]); s.water.me.attributes["tint"].data.foreach_set("color", np.c_[f, f * .4, f, f * 0 + 1].astype(np.float32).ravel()); s.water.me.attributes["uv"].data.foreach_set("vector", np.c_[x, z + run, x * 0 + t].astype(np.float32).ravel()); s.smoke(ts, eye, at, (1.5, 0, -4))
+    def camera(s, t): k = ease(t / 14); q = ease(t / .8) * (1 - ease((t - 9.5) / 3)); h = s.shake(t * 1.4, 1.3 * q); return lerp([-560, 84, 0], [-330, 62, 0], k) + h, lerp([-330, 60, 330], [-150, 48, 350], k) + h * .35
 
 # ---------- the Burj Khalifa ----------
 class BurjQuake(Film):
@@ -175,5 +201,73 @@ class BurjQuake(Film):
     def frame(s, t, ts, eye, at):
         s.hurt.outputs[0].default_value = ease((ts - .6) / 3.5); g = ts - s.pw; on = (g > 0) & (ts > 0); g = np.maximum(g, 0)[:, None]; p = s.pp + s.pv * (1 - np.exp(-g * .4)) / .4 + np.array([0, -1, 0]) * 38 * (g - (1 - np.exp(-g * .26)) / .26); p[:, 1] = np.maximum(p[:, 1], .4); an = (g[:, 0] * 5 + s.pw * 9); r, u = s.face(eye, at); c = np.cos(an)[:, None]; n = np.sin(an)[:, None]; b = .35 + .65 * np.abs(np.sin(an * 1.7)); s.panes.put(p, (r * c + u * n) * s.ps[:, None], (u * c - r * n) * (1.7 * s.ps * np.abs(np.cos(an * .8)))[:, None], np.c_[np.outer(b, [.80, .86, .92]), on * 1.0]); s.smoke(ts, eye, at, (5, 0, 1))
     def camera(s, t): k = ease(t / 15); q = ease(t / 1.2) * (1 - ease((t - 9) / 3)); h = s.shake(t * 1.4, 1.5 * q); return lerp([0, 625, 0], [0, 145, 0], ease((t - 5.5) / 7)) + h, lerp([190, 175, 500], [150, 85, 430], k) + h * .3
+# ---------- the Eiffel Tower, the Tower of Pisa and the Great Pyramid ----------
+class Site(Film):
+    """An imagined earthquake of magnitude 9.5 in a town. Dust rises where pieces let go and where they land."""
+    exposure, lens, light, clouds, dust_light = -.22, 30, .62, .4, .95
+    near, far, fog = .5, 20000, (.66, .73, .80); sky = [(.36, .53, .78), (.11, .25, .53)]; sun = (3.6, .012, (1, .93, .82), (.55, .62, .56)); own = ("lattice", "town", "church", "ground", "blocks", "marble")
+    keys, tone, low, puff, quiet = {}, (.66, .60, .52), 4, 5, ()
+    def key(s, q, P): return s.keys.get(q["i"], "")
+    def flat(s, n, r, k=1): x = n.add("ShaderNodeSeparateXYZ", {0: r}); return n.add("ShaderNodeCombineXYZ", {0: n.math("ADD", x.outputs[0], n.math("MULTIPLY", x.outputs[1], k)), 1: x.outputs[2]}).outputs[0]
+    def brick(s, n, v, w, h, gap, a, b, c, off=.5): return n.add("ShaderNodeTexBrick", {"Vector": v, "Color1": (*a, 1), "Color2": (*b, 1), "Mortar": (*c, 1), "Scale": 1, "Mortar Size": gap, "Brick Width": w, "Row Height": h}, offset=off)
+    def dirty(s, n, base, v, lo, hi, sc): return n.mix(1, base, n.ramp(n.noise(v, sc, 5), [(.3, (lo,) * 3), (.7, (hi,) * 3)]), "MULTIPLY")
+    def town(s, n, r, base, roof): b = s.brick(n, s.flat(n, r), 2.8, 3.5, .85, (.10, .12, .14), (.17, .19, .20), (1, 1, 1), 0); return n.mix(roof, n.mix(1, base, b.outputs[0], "MULTIPLY"), base)
+    def mat(s, key, n, r, uv, base, a):
+        if key == "town": return s.dirty(n, s.town(n, r, base, a), r, .82, 1.1, .05), None, None
+        if key == "ground": return s.ground(n, r), None, None
+    def scene(s, X):
+        C = X["C"]; pos = X["pos"]; r = s.rnd
+        for i, g in enumerate(str(g) for g in X["D"]["groups"]):
+            if not i or X["thr"][i] > 2 or g in s.quiet: continue
+            z = s.puff; s.events.append([X["when"][i] + r.uniform(0, .3), C[i] + r.uniform(-.3, .3, 3) * z, z * r.uniform(.7, 1.3), s.tone, .45, r.uniform(1.5, 3)])
+            y = pos[i, :, 1]; v = np.diff(y); hit = int(np.argmax((v[1:] > v[:-1] + .10 * z / 5) & (y[2:] < -s.low))) if y.min() < -s.low else 0
+            if hit:
+                p = C[i] + pos[i, hit + 1]
+                for q in range(s.many): s.events.append([(hit + 1) / 24 + r.uniform(0, .3), p + r.uniform(-1, 1, 3) * [z * 1.3, z * .3, z * 1.3], z * r.uniform(1.1, 2.4), s.tone, .7, r.uniform(2.5, 5.5)])
+        s.events.sort(key=lambda e: e[0]); s.more(X)
+    many = 3
+    def more(s, X): pass
+    def frame(s, t, ts, eye, at): s.smoke(ts, eye, at, s.drift)
+    drift = (2, 0, -.6)
+class EiffelQuake(Site):
+    seconds, lead, haze, lens, shadow_size, samples = 16, 1.0, .00012, 29, .12, 12
+    keys = {0: "lattice", 1: "", 2: "", 3: "", 4: "ground", 5: "", 6: "town", 7: "bark", 8: "leaf"}; tone = (.60, .54, .46); puff = 9; low = 12; quiet = ("rail", "kiosk"); drift = (4, 0, -1)
+    def mat(s, key, n, r, uv, base, a):
+        if key != "lattice": return Site.mat(s, key, n, r, uv, base, a)
+        x = n.add("ShaderNodeSeparateXYZ", {0: uv}); w = n.math("MAXIMUM", a, .05); u = n.math("DIVIDE", x.outputs[0], w); y = n.math("FRACT", n.math("DIVIDE", x.outputs[1], w)); d = lambda p: n.math("ABSOLUTE", p); m = n.math("MINIMUM", d(n.math("SUBTRACT", y, u)), d(n.math("SUBTRACT", n.math("ADD", y, u), 1))); e = n.math("MINIMUM", u, n.math("SUBTRACT", 1, u))
+        solid = n.math("MAXIMUM", n.math("LESS_THAN", a, .01), n.math("MAXIMUM", n.math("LESS_THAN", m, .10), n.math("LESS_THAN", e, .17))); return s.dirty(n, base, r, .78, 1.15, .12), None, solid
+    def ground(s, n, r):
+        x = n.add("ShaderNodeSeparateXYZ", {0: r}); ax = n.math("ABSOLUTE", x.outputs[0]); y = x.outputs[1]; lt, gt, mul = (lambda a, b: n.math("LESS_THAN", a, b)), (lambda a, b: n.math("GREATER_THAN", a, b)), (lambda a, b: n.math("MULTIPLY", a, b))
+        grit = n.ramp(n.noise(r, .05, 5), [(.3, (.26, .22, .16)), (.7, (.42, .36, .27))]); grass = n.ramp(n.noise(r, .09, 5), [(.3, (.045, .085, .020)), (.7, (.115, .165, .050))]); band = gt(n.math("ABSOLUTE", n.math("SUBTRACT", n.math("FRACT", n.math("DIVIDE", y, 140)), .5)), .09)
+        lawn = n.math("MAXIMUM", mul(mul(mul(lt(ax, 43.5), gt(ax, 9)), mul(gt(y, 91), lt(y, 930))), band), mul(mul(gt(ax, 77), lt(ax, 151)), mul(mul(gt(y, -133), lt(y, 70)), gt(n.noise(r, .012, 2), .50)))); park = mul(lt(ax, 152), mul(gt(y, -150), lt(y, 940))); return n.mix(park, (.10, .10, .105), n.mix(lawn, grit, grass))
+    def more(s, X):
+        m = X["bpy"].data.materials.new("seine"); m.use_nodes = True; n = X["N"](m); r = n.attr("rest").outputs[1]; n.end(n.add("ShaderNodeBsdfPrincipled", {"Base Color": (.045, .065, .045, 1), "Roughness": .14, "Normal": n.bump(n.noise(r, .35, 5), .6, .25)}).outputs[0]); X["Body"](np.array([[-6000, -5.2, 312], [6000, -5.2, 312], [6000, -5.2, 178], [-6000, -5.2, 178.]]), np.array([0, 1, 2, 0, 2, 3]), m, nm="seine")
+    def camera(s, t): k = ease(t / 15); q = ease(t / .8) * (1 - ease((t - 9) / 4)); h = s.shake(t * 1.4, .9 * q); return lerp([-6, 176, 0], [6, 84, 0], ease((t - 3.5) / 7)) + h, lerp([236, 58, 430], [190, 40, 372], k) + h * .3
+class PisaQuake(Site):
+    seconds, lead, haze, shadow_size, samples = 13, 1.0, .00022, .04, 12
+    keys = {0: "marble", 1: "", 2: "ground", 3: "church", 4: "town", 5: "bark", 6: "leaf", 7: "leaf", 8: "earth"}; tone = (.80, .75, .66); puff = 2.6; low = 3; many = 3; quiet = ("stall",)
+    def earth(s, n, r): return n.ramp(n.noise(r, .0012, 6), [(.35, (.055, .075, .040)), (.65, (.13, .14, .085))])
+    def mat(s, key, n, r, uv, base, a):
+        if key == "church": b = s.brick(n, s.flat(n, r), 3.0, 8.6, 1.12, (.09, .10, .11), (.14, .14, .14), (1, 1, 1), 0); return s.dirty(n, n.mix(a, n.mix(1, base, b.outputs[0], "MULTIPLY"), base), r, .74, 1.06, .12), None, None
+        if key != "marble": return Site.mat(s, key, n, r, uv, base, a)
+        b = s.brick(n, uv, 1.3, .6, .012, (1, 1, 1), (.88, .87, .85), (.68, .66, .62)); base = n.mix(1, s.dirty(n, base, r, .74, 1.08, .25), b.outputs[0], "MULTIPLY"); return n.mix(1, base, n.ramp(n.noise(r, 1, 4, (1.2, 1.2, .07)), [(.45, (1, 1, 1)), (.75, (.68, .66, .62))]), "MULTIPLY"), n.bump(n.noise(r, 3, 5), .35, .03), None
+    def ground(s, n, r):
+        x = n.add("ShaderNodeSeparateXYZ", {0: r}); X, y = x.outputs[0], x.outputs[1]; lt, gt, mul, mx = (lambda a, b: n.math("LESS_THAN", a, b)), (lambda a, b: n.math("GREATER_THAN", a, b)), (lambda a, b: n.math("MULTIPLY", a, b)), (lambda a, b: n.math("MAXIMUM", a, b)); ab = lambda a: n.math("ABSOLUTE", a); d = n.add("ShaderNodeVectorMath", {0: r}, operation="LENGTH").outputs[1]
+        grass = n.ramp(n.math("ADD", n.math("MULTIPLY", n.noise(r, .07, 5), .6), n.math("MULTIPLY", n.noise(r, 2.2, 4), .4)), [(.34, (.040, .085, .016)), (.66, (.115, .185, .045))]); pave = s.dirty(n, s.brick(n, r, 1.4, 1.4, .03, (.42, .39, .34), (.35, .33, .29), (.24, .22, .19), 0).outputs[0], r, .8, 1.1, .2)
+        way = mx(mx(lt(ab(n.math("ADD", y, 24)), 4.4), lt(d, 13.4)), mx(mul(lt(ab(n.math("SUBTRACT", X, 2)), 2.4), mul(lt(y, 0), gt(y, -24))), mul(lt(ab(n.math("ADD", X, 68)), 56), lt(ab(n.math("SUBTRACT", y, 34)), 24)))); inn = mul(lt(ab(n.math("ADD", X, 70)), 185), mul(gt(y, -96), lt(y, 112))); return n.mix(inn, s.dirty(n, (.15, .145, .13), r, .8, 1.2, .02), n.mix(way, grass, pave))
+    drift = (1.6, 0, -.5)
+    def camera(s, t): k = ease(t / 12); q = ease(t / .7) * (1 - ease((t - 8) / 3)); h = s.shake(t * 1.4, .16 * q); return lerp([1, 29, 0], [9, 15, 2], ease((t - 3) / 5)) + h, lerp([34, 7, 78], [44, 9, 68], k) + h * .4
+class PyramidQuake(Site):
+    seconds, lead, haze, shadow_size, samples = 15, 1.0, .00020, .12, 12
+    fog = (.80, .74, .64); sky = [(.50, .60, .74), (.16, .31, .57)]; sun = (3.8, .012, (1, .91, .78), (.62, .60, .60)); clouds = .25; dust_light = 1.05
+    keys = {0: "", 1: "blocks", 2: "", 3: "ground", 4: "blocks", 5: "", 6: "town"}; tone = (.70, .58, .42); puff = 3.4; low = 2.5; many = 2; quiet = ("stall", "bus")
+    def mat(s, key, n, r, uv, base, a):
+        if key != "blocks": return Site.mat(s, key, n, r, uv, base, a)
+        b = s.brick(n, s.flat(n, r), 2.0, 138.5 / 104, .05, (1.08, 1.06, 1.02), (.74, .72, .70), (.34, .32, .30)); base = n.mix(1, s.dirty(n, s.dirty(n, base, r, .74, 1.12, .03), r, .78, 1.12, .9), b.outputs[0], "MULTIPLY"); return base, n.bump(n.noise(r, 1.3, 6), .7, .16), None
+    def ground(s, n, r):
+        x = n.add("ShaderNodeSeparateXYZ", {0: r}); y = n.math("ADD", x.outputs[1], 157); y = n.math("SUBTRACT", y, n.math("MULTIPLY", 9, n.math("SINE", n.math("MULTIPLY", x.outputs[0], .006)))); road = n.math("MULTIPLY", n.math("LESS_THAN", n.math("ABSOLUTE", y), 4.8), n.math("GREATER_THAN", x.outputs[0], -420)); return n.mix(road, s.dirty(n, n.ramp(n.noise(r, .02, 6), [(.3, (.42, .29, .155)), (.7, (.62, .44, .25))]), r, .86, 1.08, .5), (.13, .125, .12))
+    drift = (2.2, 0, -.8)
+    def camera(s, t): k = ease(t / 14); q = ease(t / .8) * (1 - ease((t - 10) / 3)); h = s.shake(t * 1.4, .45 * q); return lerp([8, 92, 0], [26, 48, 20], ease((t - 4) / 7)) + h, lerp([176, 34, 196], [186, 24, 176], k) + h * .4
 house_wind, house_quake, house_water = HouseWind(), HouseQuake(), HouseWater()
-bridge_water, bridge_wind, burj_quake = BridgeWater(), BridgeWind(), BurjQuake()
+bridge_water, bridge_wind, bridge_quake, burj_quake = BridgeWater(), BridgeWind(), BridgeQuake(), BurjQuake()
+eiffel_quake, pisa_quake, pyramid_quake = EiffelQuake(), PisaQuake(), PyramidQuake()

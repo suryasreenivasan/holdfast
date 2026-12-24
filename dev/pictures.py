@@ -1,10 +1,13 @@
-"""python dev/pictures.py [share|bridge|burj|house ...] : takes the README and link-preview pictures again, at the best quality."""
+"""python dev/pictures.py [share|bridge|burj|house|eiffel|pisa|pyramid ...] : takes the README and link-preview pictures again, at the best quality."""
 import sys, time
 from edge import Page, ROOT
 from test_page import standing_out
 D = ROOT / "docs"; h = "holdfast."; ALL = {
     "share": [("share.jpg", "fog", .55, None, False, 12)],
     "bridge": [("bridge-fog.jpg", "fog", .6, None, False, 9), ("bridge-bracing.jpg", "wind", .9, "bracing", False, 9), ("bridge-wave.jpg", "tsunami", 1, None, False, 7)],
+    "eiffel": [("eiffel-tower.jpg", "clear", 0, None, False, 3), ("eiffel-feet.jpg", "flood", .15, "feet", False, 8)],
+    "pisa": [("pisa-drains.jpg", "rain", .5, "drains", False, 9), ("pisa-quake.jpg", "quake", 1, None, False, 5.5)],
+    "pyramid": [("pyramid-rooms.jpg", "quake", .3, "rooms", False, 7), ("pyramid-white.jpg", "quake", .2, "casing", True, 9)],
     "burj": [("burj-plain.jpg", "wind", .55, "shape", True, 14), ("burj-fog.jpg", "fog", .6, None, False, 9), ("burj-quake.jpg", "quake", 1, None, False, 6)],
     "house": [("house-roof.jpg", "hurricane", .35, "straps", True, 12), ("house-snow.jpg", "snow", .7, "attic", True, 10), ("house-broken.jpg", "hurricane", 1, None, False, 5), ("house-quake.jpg", "quake", 1, None, False, 9)]}
 for part in sys.argv[1:] or ALL:
