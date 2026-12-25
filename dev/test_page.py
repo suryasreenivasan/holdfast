@@ -10,7 +10,7 @@ READY = "document.body.dataset.ready"; WAIT = "document.getElementById('wait-tex
 def quiet(p, where): e = [l for l in p.logs if l.startswith("error") or "THREE" in l or "Shader" in l]; ok(f"{where}: no errors in the console", not e, e[:3])
 def start():
     with Page("index.html", size=(900, 600), flags=["--disable-webgl", "--disable-webgl2", "--disable-3d-apis"], limit=30) as p:
-        p.wait("document.body.className==='failed'", 15); ok("without WebGL the page says so", "WebGL" in p.js(WAIT), p.js(WAIT)); ok("and offers to try again", not p.js("document.getElementById('wait-retry').hidden"))
+        p.wait("document.body.className==='failed'", 15); time.sleep(1.5); ok("without WebGL the page says so, and keeps saying it", "WebGL" in p.js(WAIT), p.js(WAIT)); ok("and offers to try again", not p.js("document.getElementById('wait-retry').hidden"))
     with Page("LICENSE", size=(900, 600), limit=45) as p:
         p.cmd("Network.enable"); p.cmd("Network.setBlockedURLs", urls=["*js/bridge.js*"]); p.cmd("Page.navigate", url=p.url.replace("LICENSE", "index.html"))
         t = time.time(); seen = ""
