@@ -27,7 +27,7 @@
 <header>
   <h1>Holdfast</h1>
   <nav id="places" aria-label="Choose a structure"><button data-place="house">House</button><button data-place="bridge">Golden Gate <span>Bridge</span></button><button data-place="burj">Burj <span>Khalifa</span></button><button data-place="eiffel">Eiffel <span>Tower</span></button><button data-place="pisa"><span>Tower of </span>Pisa</button><button data-place="pyramid"><span>Great </span>Pyramid</button></nav>
-  <div class="links"><button id="hide" title="Hide everything but the picture (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.500 6.200A9.500 9.500 0 0 1 12 6c5 0 8.500 4 9.500 6a14 14 0 0 1-2.700 3.400M6.500 7.700A14 14 0 0 0 2.500 12c1 2 4.500 6 9.500 6a9.600 9.600 0 0 0 4-.900M9.900 10a3 3 0 0 0 4.200 4.200"/></svg><span>Hide panels</span></button><button id="about-open">Sources</button><a href="https://suryasreenivasan.github.io/"><span>More&nbsp;</span>projects</a></div>
+  <div class="links"><button id="hide" title="Hide everything but the picture (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.500 6.200A9.500 9.500 0 0 1 12 6c5 0 8.500 4 9.500 6a14 14 0 0 1-2.700 3.400M6.500 7.700A14 14 0 0 0 2.500 12c1 2 4.500 6 9.500 6a9.600 9.600 0 0 0 4-.900M9.900 10a3 3 0 0 0 4.200 4.200"/></svg>Hide most UI</button><button id="about-open">Sources</button></div>
 </header>
 <main id="card" aria-live="off">
   <button id="fold" aria-expanded="true" aria-controls="inside"><span>Hide</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -35,7 +35,7 @@
 </main>
 <p id="chip" hidden></p>
 <button id="mend" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></svg>Restore</button>
-<div id="tools" role="group" aria-label="Picture"><button id="play" hidden></button><button id="live" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.500v9l8 4.500 8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>Back to 3D</button><button id="again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></svg>Play again</button><button id="unhide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12c1-2 4.500-6 9.500-6s8.500 4 9.500 6c-1 2-4.500 6-9.500 6s-8.500-4-9.500-6z"/><circle cx="12" cy="12" r="3"/></svg>Show panels</button></div>
+<div id="tools" role="group" aria-label="Picture"><button id="play" hidden></button><button id="live" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.500v9l8 4.500 8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>Back to 3D</button><button id="again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></svg>Play again</button><button id="unhide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12c1-2 4.500-6 9.500-6s8.500 4 9.500 6c-1 2-4.500 6-9.500 6s-8.500-4-9.500-6z"/><circle cx="12" cy="12" r="3"/></svg>Show UI</button></div>
 <section id="sky" aria-label="Weather">
   <div id="kinds" role="group" aria-label="Choose the weather"></div>
   <div id="power"><label for="k">Strength</label><input id="k" type="range" min="0" max="100" step="1" value="55"><output id="reading" for="k"></output></div>

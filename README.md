@@ -17,7 +17,7 @@ It runs in the browser on a computer or a phone, with nothing to install.
 | Choose a structure, weather or part | press it, or press a numbered pin | `Tab`, then `Enter` |
 | Change the strength | slider | arrow keys on the slider |
 | Take a part away, or put it back | the button under the explanation | `Tab`, then `Enter` |
-| Hide everything but the picture | **Hide panels**, at the top | `H`, and `H` or `Escape` to bring them back |
+| Hide everything but the picture | **Hide most UI**, at the top | `H`, and `H` or `Escape` to bring them back |
 | Repair everything | **Restore**, which appears once something is broken | `Tab`, then `Enter` |
 | Go back | the arrow at the top of the panel | `Escape` |
 
