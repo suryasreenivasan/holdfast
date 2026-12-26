@@ -14,7 +14,7 @@ export function water({ size = 40000, y = 0, deep = [.012, .055, .062], shallow 
       vec2 g=wave(qa,.0021,vec2(-.006,.001),3.2)+wave(qa,.0092,vec2(-.016,.004),2.6)+wave(q,.043,vec2(.021,-.026),1.7)*fine+wave(q+7.,.17,vec2(-.05,.03),.9)*fine*(1.-smoothstep(40.,260.,dist/uChop)); g*=(.55+1.9*calm);
       vec3 n=normalize(vec3(-(g.x*w.x-g.y*w.y),1.,-(g.x*w.y+g.y*w.x))); float up=max(dot(-d,n),.0); float fr=.02+.98*pow(1.-max(up,.035+.09*calm+.05*far),5.); fr=min(fr,.78);
       vec3 r=reflect(d,n); r.y=abs(r.y)+.03; r=normalize(r); vec3 sky=air(r); sky=mix(sky,(uHor*.72+uZen*.28),uCover*.55);
-      if(uMirY.y>0.){ vec4 m=mirrored(vP,n.xz*(1.-.55*far),.4+1.6*calm+1.2*far); sky=sky*(1.-m.a)+m.rgb; fr=min(fr*(1.+1.3*m.a),.86); }
+      if(uMirY.y>0.){ vec4 m=mirrored(vP,n.xz*(1.-.55*far),.4+1.6*calm+1.2*far); sky=sky*(1.-m.a)+m.rgb; fr=min(fr*(1.+2.*m.a),.86); }
       float light=dot(uHor+uZen,vec3(.33)); float patch_=texture2D(tNoise,vP.xz*.00023).r; vec3 body=mix(uDeep,uShal,.22+.45*smoothstep(.35,.7,patch_)+.25*max(g.x*4.,0.))*(light*.85+dot(uSunCol,vec3(.33))*max(uSunDir.y,0.)*1.1);
       vec3 c=mix(body,sky,fr);
       vec3 h=normalize(uSunDir-d); float sp=pow(max(dot(normalize(vec3(n.x*1.6,n.y,n.z*1.6)),h),0.),mix(420.,70.,far)); c+=uSunCol*sp*mix(3.2,.5,far)*(1.-uCover*.6);

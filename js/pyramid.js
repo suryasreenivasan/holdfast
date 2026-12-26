@@ -4,6 +4,7 @@ import { cut, Pieces } from './pieces.js';
 import { hills, fbm } from './land.js';
 import { arrow, path, ink, group, RED, BLUE, WARM } from './show.js';
 import { site, windows, around } from './site.js';
+import { pyramid as surround } from './surround.js';
 
 const N = 104, H = 138.5, h = H / N, half = y => 113.4 * (1 - y / 143.6), CASE = 146.6, CB = 115.15, CAPS = 92;
 const MOVE = '{ float k=(1.-smoothstep(2.,14.,distance(w,r)))*clamp(r.y/138.,0.,1.); w.x+=uSway.x*k; w.z+=uSway.y*k; }';
@@ -12,10 +13,12 @@ const blocks = `{ float a=abs(gn.x)>abs(gn.z)?vRp.z:vRp.x; float row=floor(vRp.y
   diffuseColor.rgb*=(.74+.30*n)*(1.+(rn-.5)*.34*near)*(.84+.30*m); float j=max(line(q.x,.035,f.x),line(q.y,.05,f.y))*step(abs(gn.y),.6); diffuseColor.rgb*=1.-.62*j; float pit=smoothstep(.62-.34*uWorn,.30-.2*uWorn,l+.25*(m-.5))*step(abs(gn.y),.7); diffuseColor.rgb*=1.-pit*(.16+.52*uWorn); wn=normalize(wn+(vec3(m,tex(vec2(a,vRp.y)*.33+.4),n)-.5)*(.35+.9*uWorn)*near);
   float sa=smoothstep(.50,.62,tex(vec2(a,vRp.y)*.21+.7)*.6+m*.4)*uSalt; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.85,.82),sa*.85); }`;
 
+/** Floodlights along two sides of the foot. */
+const FLOOD = 'glow=diffuseColor.rgb*vec3(1.,.66,.30)*uLamp*.62*exp(-max(vRp.y,0.)/34.)*smoothstep(-.1,.4,max(gn.x,gn.z))*(.5+.6*texture2D(tNoise,vec2(vRp.x+vRp.z,3.)*.011).r);';
 export default function build(world) {
   const root = new THREE.Group(), PC = new Pieces(), r = random(41), uWorn = { value: 0 }, uSalt = { value: 0 }, uRooms = { value: 1 }, un = { uniforms: { uWorn, uSalt }, head: 'uniform float uWorn,uSalt;' };
   const mt = {
-    rock: material({ skin: 'limestone', pieces: true, color: '#c8ad86', cut: 0, roughness: .95, porous: .55, ao: false, move: MOVE, surf: blocks, ...un }), casing: material({ skin: 'marble', grain: 5, color: '#efe0c0', cut: 0, roughness: .42, porous: .1, ao: false, surf: '{ float a=abs(gn.x)>abs(gn.z)?vRp.z:vRp.x; vec2 q=vec2(a/2.4+.5*step(.5,fract(vRp.y/3.)),vRp.y/1.5),f=fwidth(q); diffuseColor.rgb*=(1.-.22*max(line(q.x,.012,f.x),line(q.y,.015,f.y)))*(.93+.12*h21(floor(q)))*(.92+.14*tex(vRp.xy*.02)); }' }),
+    rock: material({ skin: 'limestone', pieces: true, color: '#c8ad86', cut: 0, roughness: .95, porous: .55, ao: false, move: MOVE, surf: blocks + FLOOD, ...un }), casing: material({ skin: 'marble', grain: 5, color: '#efe0c0', cut: 0, roughness: .42, porous: .1, ao: false, surf: '{ float a=abs(gn.x)>abs(gn.z)?vRp.z:vRp.x; vec2 q=vec2(a/2.4+.5*step(.5,fract(vRp.y/3.)),vRp.y/1.5),f=fwidth(q); diffuseColor.rgb*=(1.-.22*max(line(q.x,.012,f.x),line(q.y,.015,f.y)))*(.93+.12*h21(floor(q)))*(.92+.14*tex(vRp.xy*.02)); }' }),
     /** What a cut down the middle shows: rows of blocks, the rock below, the rooms and passages. */
     inside: material({ skin: 'limestone', color: '#c3a57b', roughness: .95, snow: 0, wet: 0, ao: false, glowPart: 'mix(outgoingLight,vec3(1.5,.86,.34),vGlow)', uniforms: { uRooms }, head: `uniform float uRooms; float vGlow=0.; float bx(vec2 p,vec2 c,vec2 s){ vec2 d=abs(p-c)-s; return max(d.x,d.y); } float seg(vec2 p,vec2 a,vec2 b,float r){ vec2 e=b-a,q=p-a; return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.))-r; }`,
       surf: `{ vec2 p=vRp.xy; float row=floor(p.y/2.1); vec2 q=vec2(p.x/3.4+h11(row)*7.,p.y/2.1),f=fwidth(q); float n=tex(p*.03),m=tex(p*.21); float hump=7.*smoothstep(78.,60.,abs(p.x))*(.82+.36*tex(vec2(p.x*.012,.2))); if(p.y>hump){ diffuseColor.rgb*=(.72+.3*n+.14*m)*(1.+.24*(h21(floor(q))-.5)); diffuseColor.rgb*=1.-.45*max(line(q.x,.03,f.x),line(q.y,.04,f.y)); } else { vec3 c=vec3(.40,.31,.20)*(.7+.5*n); c*=.84+.26*step(.5,fract(p.y*.16+n*.7)); c*=.85+.3*m; diffuseColor.rgb=c; }
@@ -62,5 +65,5 @@ export default function build(world) {
   });
   const red = ink(RED, { through: true }), split = group(...[1, -1].flatMap(s => [path([[20 + s * 1.5, 96, 1], [20 + s * 3, 74, 1], [20 + s * 12, 58, 1], [20 + s * 15, 30, 1]], .7, RED, { dash: 8, n: 80, through: true })])), down = group(arrow([16, 92, 1], [16, 43, 1], .9, red), arrow([24, 92, 1], [24, 43, 1], .9, red));
   S.give('rooms', split, down); S.give('shape', ...[1, -1].map(s => path([[0, 137, 9], [s * 52, 74, 60], [s * 112, 3, 118]], .8, BLUE, { dash: 14, n: 120, tension: .02 })), arrow([-160, 2, 132], [-122, 2, 132], 1.4, ink(RED)), arrow([160, 2, 132], [122, 2, 132], 1.4, ink(RED))); S.give('mass', ...[-40, 0, 40].map(x => arrow([x, 126 - Math.abs(x) * .6, 78], [x, 92 - Math.abs(x) * .6, 78], 1.3, ink(RED)))); S.give('salt', ...[-4, 0, 4].map(x => arrow([22 + x, 5.2, 117], [22 + x, 8.2, 114.6], .09, ink('#e8eef2')))); S.give('crust', ...[0, 1, 2].map(i => arrow([-58, 26 - i * 3, 110 + i * 2], [-42, 24.5 - i * 3, 104 + i * 2], .28, ink(WARM)))); S.give('casing'); S.give('rock');
-  S.refresh(); return S;
+  surround(S, { land }); S.refresh(); return S;
 }

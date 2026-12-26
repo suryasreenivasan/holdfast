@@ -3,12 +3,14 @@ import { THREE, U, V3, Geo, follow, material, random, clamp, smooth, mix } from 
 import { trees, grass } from './plants.js';
 import { Pieces, Puffs, Wreck, cut } from './pieces.js';
 import { mud } from './water.js';
+import { SHINE } from './lens.js';
+import { house as surround } from './surround.js';
 import { arrow, path, ink, group, RED, BLUE, WARM, GOLD } from './show.js';
 
 const F = .35, E = F + 2.6, X = 6.5, Z = 4.2, OV = .45, P = .583;          // floor, eave, half length, half depth, overhang, roof pitch
 const GX = -4.2, GW = 3, GZ = 7.4, PX0 = -1.2, PX1 = 3, PZ = 6.3;           // garage and porch
 const ridge = E + Z * P, yAt = z => E + (Z - Math.abs(z)) * P;
-const lapSiding = `float v=vRp.y/.165,f=fract(v),fw=fwidth(v),fade=1.-smoothstep(.25,.8,fw); if(abs(gn.y)<.5){ float sh=smoothstep(.80,.985,f); diffuseColor.rgb*=1.-(.52*sh)*fade-.10*(1.-fade); wn.y-=(.16-.5*sh)*fade; float al=abs(gn.x)>.5?vRp.z:vRp.x; diffuseColor.rgb*=.94+.12*tex(vec2(al*.35,floor(v)*.37)); float j=step(abs(fract(al/3.66+h11(floor(v))*7.)-.5),.0009+fwidth(al)*.1)*fade; diffuseColor.rgb*=1.-.35*j; }`;
+const lapSiding = `float v=vRp.y/.165,f=fract(v),fw=fwidth(v),fade=1.-smoothstep(.2,.7,fw); if(abs(gn.y)<.5){ float sh=smoothstep(.80-fw,.985-fw*.7,f)*(1.-smoothstep(1.-fw*.8,1.0001,f)*.9); diffuseColor.rgb*=1.-(.52*sh)*fade-.10*(1.-fade); wn.y-=(.16-.5*sh)*fade; float al=abs(gn.x)>.5?vRp.z:vRp.x; diffuseColor.rgb*=.94+.12*tex(vec2(al*.35,floor(v)*.37)); float j=step(abs(fract(al/3.66+h11(floor(v))*7.)-.5),.0009+fwidth(al)*.1)*fade; diffuseColor.rgb*=1.-.2*j; }`;
 export const shingle = `{ vec2 q=vUvM; float rw=q.y/.145,fr=fract(rw),id=floor(rw),fwy=fwidth(rw),fade=1.-smoothstep(.3,.9,fwy); float tx=q.x/.30+h11(id)*13.,tid=floor(tx),ft=fract(tx),fwx=fwidth(tx); float tone=h21(vec2(tid,id)); float lam=step(.46,h21(vec2(floor(tx*2.+h11(id+3.)),id+7.)));
   float gr=texture2D(tNoise,q*3.1).a*.5+texture2D(tNoise,q*1.3).g*.5; diffuseColor.rgb*=mix(.92,.60+.5*tone+.22*lam,fade); diffuseColor.rgb*=.72+.56*gr; diffuseColor.rgb*=.86+.28*tex(q*.05); float sh=smoothstep(.16,.0,fr)*fade; diffuseColor.rgb*=1.-.55*sh; float jt=smoothstep(.035+fwx,.0,min(ft,1.-ft))*smoothstep(.95,.55,fr)*(1.-smoothstep(.2,.7,fwx)); diffuseColor.rgb*=1.-.5*jt; wn=normalize(wn+(vec3(tone-.5,0.,gr-.5))*.10*fade); }`;
 const wood = `{ float g=texture2D(tNoise,vec2(vUvM.x*2.2+vUvM.y*2.2,(vUvM.y-vUvM.x)*.12)).r; diffuseColor.rgb*=.74+.5*g; }`;
@@ -172,7 +174,7 @@ export default function build(world) {
     g.color('#f3f1e6'); for (const s of [1, -1]) g.box(cx + s * .58, .60, cz + 2.16, .32, .12, .1); g.color('#7a0d0c'); for (const s of [1, -1]) g.box(cx + s * .62, .68, cz - 2.2, .26, .14, .08); g.color('#1b1d1f'); g.box(cx, .40, cz + 2.21, .9, .14, .08);
     k.color('#17181a'); for (const s of [1, -1]) for (const z of [-1.42, 1.38]) { k.tube([[cx + s * .70, .32, cz + z], [cx + s * .93, .32, cz + z]], .32, 18, true); } k.color('#b9bdc0'); for (const s of [1, -1]) for (const z of [-1.42, 1.38]) k.tube([[cx + s * .92, .32, cz + z], [cx + s * .94, .32, cz + z]], .19, 14, true);
     const id = PC.add('car', cx, .72, cz); for (const [q, m] of [[g, material({ pieces: true, tint: true, roughness: .16, porous: .05, side: THREE.DoubleSide })], [k, material({ pieces: true, tint: true, roughness: .75, snow: 0, wet: .2 })]]) { const e = fit(q.mesh(m), 'car', () => id, 0); yard.add(e); } }
-  for (const w of PANES) fit(w, 'glass', who, 0); for (const w of windows) { const c = w.at((w.s0 + w.s1) / 2, (w.y0 + w.y1) / 2, 0); w.id = who(...c); for (const p of w.leaf) p.userData.at = p.position.clone(); }
+  for (const w of PANES) fit(w, 'glass', who, 0); { const room = material({ ...SHINE, pieces: true, lit: 'only', ao: false, snow: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, surf: '{ float a=abs(gn.x)>.5?vRp.z:vRp.x; float fold=.5+.5*sin(a*46.+2.*sin(a*9.)); glow=vec3(1.,.55,.22)*(.10+.10*fold+.16*tex(vec2(a*.6,vRp.y*.4)))*(.6+.5*smoothstep(.7,2.4,vRp.y))*uLamp; }' }); for (const w of PANES) { const o = new THREE.Mesh(w.geometry, room); o.renderOrder = 4; w.add(o); } } for (const w of windows) { const c = w.at((w.s0 + w.s1) / 2, (w.y0 + w.y1) / 2, 0); w.id = who(...c); for (const p of w.leaf) p.userData.at = p.position.clone(); }
   const wreck = new Wreck(PC, 'house'), dust = new Puffs(1.25), flood = mud({ y: 0 }); wreck.dress(...tracked); root.add(dust.m, flood);
   const DUST = [.74, .69, .61], SPRAY = [1.1, 1.08, 1.0], q0 = new THREE.Quaternion(), v0 = V3(), e0 = new THREE.Euler(0, 0, 0, 'YXZ'); wreck.onfree = p => { const wet = flood.visible && flood.depth(p.c[2]) > .3; if (p.g !== 'fence') dust.add(...p.c, wet ? SPRAY : p.g === 'chimney' ? [.62, .54, .48] : DUST, p.g === 'car' ? 1.6 : 1); };
   const weak = p => { const g = p.g, roof = g.startsWith('roof') || g.startsWith('gable'); let e = 0; if (now === 'hurricane') { if (off.has('straps') && (roof || g === 'ceil')) e += .34; if (off.has('roof') && roof) e -= .07; if (broken && (roof || g === 'ceil' || g[0] === 'w')) e += .10; } if (off.has('anchor') && (g[0] === 'w' || g === 'proof')) e += now === 'quake' ? .10 : .07; return off.has('roof') && g.startsWith('gable') ? -1 : e; };
@@ -224,5 +226,5 @@ export default function build(world) {
     },
     flowDef: () => ({ seed: r => V3(r(-11, 11), Math.pow(r(), 1.4) * 9 + .4, 17 + r(4)), life: 3.2, step: .035, width: .022, alpha: .62, color: '#ffffff', flow: (p, v, t) => { const s = Math.min(26, 7 + (world.now?.wind || 5) * .32); const x = p.x / 9, z = (p.z - .4) / 6.4, y = p.y / 5.6, q = x * x + z * z + y * y; let vy = 0, k = 1; if (q < 9) { const e = Math.exp(-q * .55); vy = (p.z > .3 ? 1.35 : -.75) * e * s * (y < 1.5 ? 1 : .6); k = 1 + .7 * Math.exp(-Math.pow((y - 1.15) * 2.2, 2)) * Math.exp(-(x * x + z * z) * .7); if (q < 1.05 && y < .95) { vy += s * .9; k = .35; } if (p.z < -3 && y < 1) { vy += Math.sin(t * 5 + p.x * 2 + p.z) * s * .32; k *= .5; } } v.set(world.place.windDir.x * s * k + Math.sin(p.z * .5 + t * 2) * .3, vy + Math.sin(p.x * 1.7 + t * 3) * .25, world.place.windDir.z * s * k); if (p.y < .3 && v.y < 0) v.y = .2; } }),
   };
-  ground.position.y = 0; return S;
+  ground.position.y = 0; surround(S, { drive, walk, near }); return S;
 }

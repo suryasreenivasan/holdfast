@@ -3,7 +3,8 @@ import { THREE, U, V3, Geo, material, random, clamp, smooth, mix } from './kit.j
 import { water, mud } from './water.js';
 import { cut, Pieces, Wreck, Puffs, ruin } from './pieces.js';
 import { hills, fbm, ridged, ropes } from './land.js';
-import { SHINE } from './lens.js';
+import { lights, WHITE, RED as LAMP_RED } from './lamps.js';
+import { bridge as surround } from './surround.js';
 import { arrow, path, ink, group, RED, BLUE, WARM, GOLD } from './show.js';
 
 const HALF = 640, END = 983, ZC = 13.7, TOP = 227, PANEL = 7.62, N = Math.round(END * 2 / PANEL), ORANGE = '#b34227';
@@ -48,6 +49,8 @@ export default function build(world) {
   const pin = (m, who) => { m.geometry = cut(m.geometry, who); return keep(m); };
   hang.add(pin(deck.mesh(mt.road, { shadow: false }), own('deck')), plate.mesh(mt.plate, { shadow: false })); const railE = pin(rail.mesh(mt.slat, { shadow: false }), own('east')), railNew = pin(railW.mesh(mt.slat, { shadow: false }), own('west')); hang.add(railE, railNew);
   const fairing = pin(fair.mesh(material({ skin: 'steel', bump: .6, pieces: true, color: ORANGE, roughness: .45, side: THREE.DoubleSide, porous: .1, snow: .5, move: MOVE, glowPart: 'mix(outgoingLight,vec3(1.4,1.,.35),uF)', uniforms: { ...rust.uniforms, uF }, head: rust.head + 'uniform float uF;', surf: steel }), { shadow: false }), own('fair')); hang.add(fairing);
+  // lamp posts along the road, one every 150 feet on either side
+  { const g = new Geo(); for (let x = -END + 22; x < END - 10; x += 45.72) for (const q of [1, -1]) { const y = roadY(x); g.box(x, y + 4, q * 9.6, .2, 8, .2); g.box(x, y + 7.9, q * 9.05, .14, .14, 1.2); g.box(x, y + 7.75, q * 8.6, .5, .16, .36); } hang.add(pin(g.mesh(mt.hang, { shadow: false }), own('deck'))); }
   const oldRail = new Geo(); for (let x = -110; x < 110; x += .16) { const y = roadY(x); oldRail.box(x, y + .78, 13.5, .085, 1.0, .06); } oldRail.box(0, roadY(0) + 1.33, 13.5, 220, .14, .22); oldRail.box(0, roadY(0) + .30, 13.5, 220, .12, .16); const railOld = pin(oldRail.mesh(mt.hang, { shadow: false }), own('west')); railOld.visible = false; hang.add(railOld);
   // ribs under the steel deck, seen only when it is opened
   { const g = new Geo(); for (let z = -9; z < 9.2; z += .62) { const y = roadY(0) - .08; g.quad([-20, y - .28, z - .09], [20, y - .28, z - .09], [20, y, z - .16], [-20, y, z - .16]); g.quad([20, y - .28, z + .09], [-20, y - .28, z + .09], [-20, y, z + .16], [20, y, z + .16]); g.quad([-20, y - .28, z + .09], [20, y - .28, z + .09], [20, y - .28, z - .09], [-20, y - .28, z - .09]); } const m = g.mesh(material({ skin: 'metal', color: '#9aa0a5', metalness: .7, roughness: .4, snow: 0, move: MOVE, side: THREE.DoubleSide }), { shadow: false }); m.name = 'ribs'; hang.add(m); }
@@ -95,7 +98,7 @@ export default function build(world) {
   // traffic, for scale
   const nCar = 90, cars = (() => { const g = new Geo(true); g.color('#ffffff'); g.box(0, .75, 0, 4.4, .8, 1.8); g.color('#20262c'); g.box(-.2, 1.35, 0, 2.3, .6, 1.6); const geo = g.build(), seed = new Float32Array(nCar * 4), r = random(17), col = new Float32Array(nCar * 3), pal = ['#e8e8e6', '#1d2024', '#8a9096', '#7a1f1c', '#27415f', '#c7c2b6']; for (let i = 0; i < nCar; i++) { const lane = Math.floor(r(6)), c = new THREE.Color(pal[Math.floor(r(6))]); seed.set([r(2 * END), (lane - 2.5) * 3.1, lane < 3 ? 17 + r(3) : -17 - r(3), r() > .93 ? 2 : 1], i * 4); col.set([c.r, c.g, c.b], i * 3); } geo.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4)); const m = new THREE.InstancedMesh(geo, material({ tint: true, roughness: .35, ao: false, snow: .3, vhead: 'attribute vec4 seed;', move: `r=transformed*vec3(sign(seed.z)*(seed.w>1.5?2.6:1.),seed.w>1.5?2.:1.,1.); float cx=mod(seed.x+uTime*seed.z*uSway3,${(2 * END).toFixed(1)})-${END.toFixed(1)}; float q=abs(cx); r+=vec3(cx,q<640.?76.-2.*cx*cx/409600.:74.-(q-640.)*.00625,seed.y); w=r; ${MOVE} vRp=r;`.replace('uSway3', '1.') }), nCar); const M = new THREE.Matrix4(); for (let i = 0; i < nCar; i++) { m.setMatrixAt(i, M); m.setColorAt(i, new THREE.Color(col[i * 3], col[i * 3 + 1], col[i * 3 + 2])); } m.frustumCulled = false; return m; })(); hang.add(cars);
   // lamps on top of the towers and at mid-span, for fog and night
-  const lamps = new THREE.Group(), glow = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), a = g.createRadialGradient(32, 32, 0, 32, 32, 32); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(.18, 'rgba(255,220,200,.75)'); a.addColorStop(1, 'rgba(255,80,40,0)'); g.fillStyle = a; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(); for (const [x, y, z, c, s] of [[-HALF, TOP + 3, ZC, '#ff4a2a', 13], [-HALF, TOP + 3, -ZC, '#ff4a2a', 13], [HALF, TOP + 3, ZC, '#ff4a2a', 13], [HALF, TOP + 3, -ZC, '#ff4a2a', 13], [HALF, 15.5, 27, '#ffd9a0', 16], [0, 66.6, 14, '#d8ffe0', 12]]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: c, ...SHINE, blendSrc: THREE.SrcAlphaFactor })); m.position.set(x, y, z); m.scale.setScalar(s); m.renderOrder = 26; lamps.add(m); } still.add(lamps);
+  const beacon = lights([[-HALF, ZC], [-HALF, -ZC], [HALF, ZC], [HALF, -ZC]].map(([x, z]) => ({ at: [x, TOP + 3, z], r: 1.5, col: LAMP_RED, beat: true, far: 30 }))), ship = lights([{ at: [HALF, 15.5, 27], r: 1.5, col: WHITE, far: 30 }, { at: [0, 66.6, 14], r: 1.1, col: [.82, 1, .86], far: 24, loose: () => !!wreck.loose }], { move: MOVE }); still.add(beacon, ship);
   for (const o of [towers, hang.children[2]]) o.userData.top = 1; still.children.forEach(o => { if (o.material === mt.concrete) o.userData.top = 1; });
 
   // ---------- explanations ----------
@@ -128,12 +131,12 @@ export default function build(world) {
       const temp = world.kind === 'heat' ? -world.k : world.kind === 'snow' ? world.k * .7 : 0; S.temp = (S.temp || 0) + (temp - (S.temp || 0)) * q; sw.w = S.temp * 2.2 * (S.focus === 'room' ? 6 : 1) * (S.temp < 0 ? 1.4 : 1);
       shatter(dt); const G = world.ground, g = U.uSway2.value, k = off.has('iso') ? 1.6 : .22, X = 2.2; S.late = mix(S.late || 0, G[0] * X, 1 - Math.exp(-dt * 3)); g.set(G[0] * X, G[2] * X, G[0] * X * k + S.late * (off.has('iso') ? .5 : .1), G[2] * X * k); if (world.kind === 'quake') { sw.x += S.late * 1.6; sw.y += G[1] * 3; }
       uRust.value += ((off.has('paint') ? 1 : 0) - uRust.value) * (1 - Math.exp(-dt * .9)); U.uGlowPart.value = ['bracing', 'fairing', 'iso'].includes(S.focus) ? .32 + .2 * Math.sin(t * 2.5) * (calm ? 0 : 1) : 0;
-      const lit = clamp(world.now.bank * 1.2 + world.now.dark); lamps.visible = lit > .1 && (!S.focus || S.focus === 'horn' || S.focus === 'sway'); lamps.children[5].visible = !wreck.loose; lamps.children.forEach((m, i) => { m.material.opacity = lit * (i < 4 ? .55 + .45 * (calm ? 1 : Math.pow(.5 + .5 * Math.sin(t * 2.1), 2)) : .8); });
+      beacon.visible = ship.visible = !S.focus || S.focus === 'horn' || S.focus === 'sway'; ship.geometry.instanceCount = wreck.loose ? 1 : 2;
       rings.forEach((m, i) => { const f = calm ? (i + 1) / 6 : (t * .16 + i / 5) % 1; m.scale.setScalar(12 + f * 190); m.material.uniforms.uA.value = .75 * (1 - f) * smooth(0, .1, f); m.quaternion.copy(world.cam.quaternion); }); cars.count = world.kind === 'hurricane' || wreck.loose || (world.kind === 'tsunami' && world.depth > 20) ? 0 : nCar; sea.position.y = wave.visible ? -.4 : 0;
     },
     flowDef: () => S.focus === 'fairing' ? null : ({ seed: r => V3(r(-620, 620), r(20, 215), 330 + r(120)), life: 9, step: .12, width: .4, alpha: .5, color: '#ffffff', flow: (p, v, t) => { const s = 50 + (world.now?.wind || 5) * 1.6, y = roadY(p.x) - 4, dy = p.y - y, e = Math.exp(-(p.z * p.z) / 700 - dy * dy / 260); v.set(6 * Math.sin(t * .6 + p.z * .01), e * (dy > 0 ? 26 : -26) + Math.sin(p.x * .03 + t) * 2, -s * (1 - .25 * e)); if (p.z < -14 && Math.abs(dy) < 26) v.y += Math.sin(p.z * .07 + t * 3.4 + p.x * .02) * s * .30 * Math.exp((p.z + 14) / 260); } }),
   };
   const shatter = ruin(S, world, wreck, wave, dust, { speed: [62, 26], full: 76, at: 10, weak });
   const st = S.place.strike; S.place.strike = r => { const q = st(r); q.to ||= V3(Math.sign(q.from.x) * HALF, TOP + 2, r() < .5 ? ZC : -ZC); return q; };
-  return S;
+  surround(S, { marin, city, roadY, END, move: MOVE }); S.place.lamps.push(...beacon.air, ...ship.air); return S;
 }

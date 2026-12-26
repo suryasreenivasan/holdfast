@@ -8,4 +8,4 @@ with Page(f"index.html#{name}", size=(1366, 768), limit=58) as p:
     for kind in kinds:
         p.js(f"holdfast.setKind('{kind}',1)"); p.js("new Promise(r=>setTimeout(r,7000))"); p.js("T.length=0"); p.js("new Promise(r=>setTimeout(r,3500))")
         d = sorted(p.js("T.slice(1).map((t,i)=>t-T[i])")); st = p.js("holdfast.state()")
-        print(f"{name:7}{kind:10} {1000 / (sum(d) / len(d)):5.0f} frames a second, slowest 1 in 20: {d[int(len(d) * .95)]:.0f} ms, quality level {st['level']} of 6", flush=True)
+        print(f"{name:7}{kind:10} {1000 / (sum(d) / len(d)):5.0f} frames a second, slowest 1 in 20: {d[int(len(d) * .95)]:.0f} ms, quality level {st['level']} of {p.js('holdfast.levels || 6')}", flush=True)

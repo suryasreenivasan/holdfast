@@ -5,6 +5,7 @@ import { cut, Pieces } from './pieces.js';
 import { trees } from './plants.js';
 import { arrow, path, ink, group, RED, BLUE, WARM, GOLD } from './show.js';
 import { site, windows, around } from './site.js';
+import { eiffel as surround } from './surround.js';
 
 const TOP = 330, D1 = 57.6, D2 = 115.7, D3 = 276.1;
 const read = T => y => { let i = 0; while (i < T.length - 2 && T[i + 1][0] < y) i++; const [a, u] = T[i], [b, v] = T[i + 1]; return mix(u, v, clamp((y - a) / (b - a))); };
@@ -16,10 +17,12 @@ const MOVE = '{ float h=r.y/330.,k=pow(clamp(h,0.,1.),1.7)*(1.-smoothstep(3.,60.
 const lace = 'if(vTint.a>.01){ vec2 q=vUvM/vTint.a; float f=fwidth(q.y),y=fract(q.y),m=min(abs(y-q.x),abs(y-1.+q.x)),e=min(q.x,1.-q.x); float s=max(1.-smoothstep(.075,.075+f,m),1.-smoothstep(.15,.15+f,e)); s=mix(s,.66,smoothstep(.35,1.1,f)); if(s<.1) discard; diffuseColor.a=s; }';
 const rusty = '{ float n=tex(vRp.xz*.043+vRp.y*.061)*.6+tex(vec2(vRp.x+vRp.z,vRp.y*.6)*.31)*.4; diffuseColor.rgb*=.86+.26*n; float k=smoothstep(.86-uRust*.62,.98-uRust*.5,n+.18*tex(vRp.zy*1.7)); vec3 c=mix(vec3(.20,.065,.022),vec3(.36,.14,.045),tex(vRp.xy*.9)); diffuseColor.rgb=mix(diffuseColor.rgb,c,k*uRust); roughnessFactor=mix(roughnessFactor,.95,k*uRust); }';
 
+/** The golden evening lighting: lamps inside the tower shine upwards onto the iron. */
+const GILD = 'glow=vec3(1.,.56,.17)*uLamp*(.05+.17*smoothstep(.35,-.9,gn.y)+.10*texture2D(tNoise,vRp.xy*.13).g)*(1.-.5*smoothstep(180.,300.,vRp.y));';
 export default function build(world) {
   const root = new THREE.Group(), PC = new Pieces(), uRust = { value: 0 }, un = { uniforms: { uRust }, head: 'uniform float uRust;' };
   const mt = {
-    iron: material({ skin: 'steel', grain: 1.9, pieces: true, tint: true, color: '#ffffff', metalness: .12, roughness: .58, porous: .15, snow: .9, ao: false, side: THREE.DoubleSide, alphaToCoverage: true, move: MOVE, surf: lace + rusty, ...un }),
+    iron: material({ skin: 'steel', grain: 1.9, pieces: true, tint: true, color: '#ffffff', metalness: .12, roughness: .58, porous: .15, snow: .9, ao: false, side: THREE.DoubleSide, alphaToCoverage: true, move: MOVE, surf: lace + rusty + GILD, ...un }),
     glass: material({ skin: 'glass', pieces: true, tint: true, color: '#ffffff', roughness: .12, metalness: .35, porous: 0, snow: 0, ao: false, move: MOVE, surf: 'float g=line(vUvM.x/1.6,.05,fwidth(vUvM.x)/1.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.10,.07),g); roughnessFactor=mix(roughnessFactor,.6,g);' }),
     stone: material({ skin: 'limestone', color: '#b7ad9b', roughness: .92, surf: '{ float a=abs(gn.x)>abs(gn.z)?vRp.z:vRp.x; vec2 q=vec2(a/1.7+.5*step(.5,fract(vRp.y/1.8)),vRp.y/.9); vec2 f=fwidth(q); diffuseColor.rgb*=.78+.4*tex(vec2(a,vRp.y)*.05); diffuseColor.rgb*=1.-.35*max(line(q.x,.02,f.x),line(q.y,.03,f.y))*step(abs(gn.y),.7); }' }),
     clad: material({ skin: 'metal', grain: 4, color: '#8f8a83', metalness: .5, roughness: .45, porous: 0, ao: false, side: THREE.DoubleSide, move: MOVE, surf: '{ float a=abs(gn.x)>abs(gn.z)?vRp.z:vRp.x; vec2 q=vec2(a/3.,vRp.y/5.),f=fwidth(q); diffuseColor.rgb*=(1.-.4*max(line(q.x,.02,f.x),line(q.y,.02,f.y)))*(.84+.3*h21(floor(q))); }' }),
@@ -101,5 +104,5 @@ export default function build(world) {
   const ring = y => path(Array.from({ length: 41 }, (_, i) => [Math.cos(i / 40 * 6.2832) * 17, y, Math.sin(i / 40 * 6.2832) * 17]), .3, BLUE, { dash: 9, n: 120 }); S.give('heat', ring(TOP), arrow([26, TOP - 4, 0], [26, TOP + 13, 0], .9, ink(RED)), ...[190, 225, 260].map(y => { const s1 = world.place?.sunDir || S.place.sunDir; return arrow([s1.x * 62, y + 42, s1.z * 62], [s1.x * 17, y + 8, s1.z * 17], 1.1, ink(WARM)); }));
   const cage = Q.map(([a, b]) => path([[0, TOP, 0], [0, 299, 0], [a * 5, 284, b * 5], ...[270, 235, 200, 165, 135, 116, 92, 70, 57, 40, 20, 4].map(y => [a * (wide(y) + .8), y, b * (wide(y) + .8)]), [a * 63, -6, b * 63]], .75, GOLD, { dash: 26, n: 200 })); S.give('cage', ...cage);
   S.give('ice', ...[-14, 0, 14, 28].map(x => arrow([x, D1 + .4, 31.5], [x, D1 + 5.4, 31.5], .22, ink(WARM)))); S.give('feet', path([[-96, -5.2, 30.4], [96, -5.2, 30.4]], .3, BLUE, { dash: 7, n: 80 }), path([[-96, -5.2, 30.4], [-96, -5.2, 84]], .3, BLUE, { dash: 7, n: 40 }), path([[96, -5.2, 30.4], [96, -5.2, 84]], .3, BLUE, { dash: 7, n: 40 }), ...[37.6, 62.4].flatMap(x => [1, -1].map(q => arrow([q * (x - 3.5), 30 - (x - 37) * .1, 66], [q * (x - .5), 7, 69], .8, ink(RED))))); S.give('paint');
-  S.refresh(); return S;
+  surround(S, { river: RIVER, legs: [9, 34, 58.5, 84, 116.5, 150, 190, 232, 274].flatMap(y => Q.map(([a, b]) => [a * (wide(y) - 1.2), y, b * (wide(y) - 1.2)])) }); S.refresh(); return S;
 }

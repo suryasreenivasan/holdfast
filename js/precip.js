@@ -45,7 +45,7 @@ export class Bolt {
     this.age = 99; this.wait = 3; this.gap = 6; this.n = 1400; this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(this.n * 3); this.sid = new Float32Array(this.n * 4); const idx = []; for (let i = 0; i < this.n / 4; i++) { const k = i * 4; idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }
     this.g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.g.setAttribute('sid', new THREE.BufferAttribute(this.sid, 4)); this.g.setIndex(idx); this.a = { value: 0 }; this.w = { value: 1 };
     this.m = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, ...SHINE, side: THREE.DoubleSide, uniforms: { uA: this.a, uW: this.w }, vertexShader: 'attribute vec4 sid; uniform float uW; varying float vS,vK; void main(){ vS=sign(sid.w); vK=abs(sid.w); vec3 s=normalize(cross(sid.xyz,position-cameraPosition)); float d=distance(position,cameraPosition); gl_Position=projectionMatrix*viewMatrix*vec4(position+s*vS*max(uW,d*.0065)*vK,1.); }',
-      fragmentShader: 'uniform float uA; varying float vS,vK; void main(){ float r=abs(vS); float c=smoothstep(.16,.05,r)*1.6+exp(-r*5.)*.5*(1.-r); c*=uA*min(1.,vK*1.3); gl_FragColor=vec4(vec3(.80,.87,1.)*c,clamp(c,0.,1.)); }' }));
+      fragmentShader: 'uniform float uA; varying float vS,vK; void main(){ float r=abs(vS); float c=smoothstep(.16,.05,r)*1.6+exp(-r*5.)*.5*(1.-r); c*=uA*min(1.,vK*1.3); gl_FragColor=vec4(vec3(.80,.87,1.)*c,c>.06?.32+.68*min(c,1.):0.); }' }));
     this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 30; scene.add(this.m); this.rnd = random(3);
   }
   strike(from, to, size, calm) {

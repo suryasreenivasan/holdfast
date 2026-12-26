@@ -125,7 +125,7 @@ attribute vec4 tint; varying vec4 vTint;
  *  surf: GLSL that may change diffuseColor, roughnessFactor, metalnessFactor, wn (world normal), porous, holds (snow)
  *  move: GLSL that may move `w` (world position), given `r` (its resting place)
  *  skin: the name of a surface from skins.js; grain: metres per tile if not its own; bump, stain, gloss: how strongly its normal, colour and roughness show; along: follow the texture coordinates (in metres) instead of the walls and floors of the world; turn: the grain runs upwards. `surf` may set skL, the number of another surface
- *  lit:  the surface may give off light: `surf` sets glow
+ *  lit:  the surface may give off light: `surf` sets glow; 'only': it is nothing but light, added to what is behind it (use with SHINE from lens.js)
  *  cut:  how far this layer keeps back from the cut (metres), or undefined to never be cut
  */
 export function material(o = {}) {
@@ -168,7 +168,7 @@ export function material(o = {}) {
       .replace('#include <opaque_fragment>', `outgoingLight+=glow; if(mirK>.01){ vec3 vd=normalize(AT-cameraPosition); float fr=.05+.95*pow(1.-clamp(dot(-vd,wn),0.,1.),3.6); vec4 m=mirrored(AT,wn.xz*.5,mix(3.2,.4,clamp(mirK*1.4-.4,0.,1.))); float k=clamp(mirK*1.25,0.,1.); outgoingLight+=m.rgb*fr*k-reflectedLight.indirectSpecular*m.a*k; }
       ${glowPart ? `outgoingLight=mix(outgoingLight,${glowPart},uGlowPart*.75);` : ''}
 #include <opaque_fragment>
-      gl_FragColor.rgb=murk(gl_FragColor.rgb,cameraPosition,AT); ${lit ? 'gl_FragColor.a=uMirPass>.5?1.:1.-clamp(dot(glow,vec3(.6)),0.,1.);' : ''}`);
+      gl_FragColor.rgb=murk(gl_FragColor.rgb,cameraPosition,AT); ${lit ? `{ float e=clamp(dot(glow,vec3(.6)),0.,1.); e=e<.04?0.:.32+.68*e; ${lit === 'only' ? 'gl_FragColor=vec4(glow,e);' : 'gl_FragColor.a=uMirPass>.5?1.:1.-e;'} }` : ''}`);
   };
   m.customProgramCacheKey = () => surf + move + cut + snow + porous + tint + head + ao + wet + vhead + glowPart + pieces + [skin, grain, bump, stain, gloss, along, turn, lit];
   return m;

@@ -112,8 +112,20 @@ const aim = [0, 0]; function centre(x, y, now) { aim[0] = x; aim[1] = y; if (now
 function layout(soft) { if (!world || !S) return; if (bare) return centre(0, 0, soft !== true); const phone = innerWidth <= 760, c = $('card').getBoundingClientRect(), s = $('sky').getBoundingClientRect(), top = phone ? 112 : 62, right = phone ? 0 : innerWidth - c.left, low = innerHeight - (phone ? c.top : s.top); centre(right / 2, (low - top) / 2, soft !== true); }
 
 // ---------- keeping it smooth ----------
-const pace = { n: 0, sum: 0, wait: 0, best: 0 };
-function adapt(ms) { if (shotMode || document.hidden || ms > 400) return; pace.n++; pace.sum += ms; if (pace.n < 40) return; const a = pace.sum / pace.n; pace.n = pace.sum = 0; if (a > (world.level > 3 ? 30 : 24) && world.level < LEVELS.length - 1) { pace.best = world.level + 1; world.setLevel(world.level + (a > 45 ? 2 : 1)); layout(); pace.wait = 0; } else if (a < 17.6 && world.level > 1 && ++pace.wait > (world.level > pace.best ? 6 : 40)) { world.setLevel(world.level - 1); layout(); pace.wait = 0; } }
+/** Which quality level this computer can keep up with. Every 40 pictures the time between two of them is looked at (the average, without
+ *  the slowest four, so that one hitch while something new is prepared does not count):
+ *  over 19 ms (under 53 a second) goes one level down, over 34 ms two; under 17.6 ms for a while tries one level up, and a level that was too slow
+ *  before is only tried again after a much longer wait. If two steps down did not help, the screen or a battery saver sets the pace, not the drawing:
+ *  then the level goes back up and that pace becomes the goal. */
+const pace = { list: [], log: [], wait: 0, best: 0, goal: 16.7, from: null };
+function adapt(ms) {
+  if (shotMode || document.hidden || ms > 400) return; pace.list.push(ms); if (pace.list.length < 40) return;
+  const a = pace.list.sort((x, y) => x - y).slice(0, 36).reduce((x, y) => x + y) / 36, L = world.level, go = l => { world.setLevel(l); layout(); pace.wait = 0; }; pace.list.length = 0; if (pace.log.push([L, +a.toFixed(1)]) > 60) pace.log.shift(); if (pace.skip) { pace.skip = false; return; }
+  if (a > pace.goal * 1.14 && L < LEVELS.length - 1) {
+    if (pace.from && L >= pace.from.level + 2 && a > pace.from.ms * .94) { pace.goal = a; pace.best = 0; const l = pace.from.level; pace.from = null; return go(l); }
+    pace.from ??= { level: L, ms: a }; pace.best = L + 1; pace.skip = true; go(L + (a > pace.goal * 2 ? 2 : 1));
+  } else { if (a < pace.goal * 1.14) pace.from = null; if (a < pace.goal * 1.055 && L > 1 && ++pace.wait > (L > pace.best ? 6 : 40)) { pace.skip = true; go(L - 1); } }
+}
 function step(dt) { world.shakeIt(dt); place(dt); world.update(dt); S.update(dt, world.t); world.flow.hide = S.harm?.() || 0; }
 function frame(now) { requestAnimationFrame(frame); if (!S || busy || shotMode) return; const ms = last ? now - last : 16; last = now; if (!reel.full) adapt(ms); step(Math.min(ms, 60) / 1000); if (Math.abs(world.ox - aim[0]) + Math.abs(world.oy - aim[1]) > .5) world.frame(world.ox + (aim[0] - world.ox) * Math.min(1, ms * .007), world.oy + (aim[1] - world.oy) * Math.min(1, ms * .007)); if (!reel.full) world.render(); if (!focus) moveSpots(); chip(); }
 function sized() { if (!world) return; world.resize(); layout(); if (S && home) { const v = focus ? S.views[focus] : base(); goTo(v, true); if (shotMode) { place(0); moveSpots(); world.render(); } } } // changing the size wipes the picture, so a held one has to be drawn again
@@ -141,7 +153,7 @@ async function start() {
   await open(PLACES[p] ? p : 'bridge', true); if (S && PLACES[id].features[f]) { if (!ids().includes(f)) setKind(PLACES[id].features[f].best); pick(f); goTo(S.views[f], true); }
   requestAnimationFrame(frame); document.body.dataset.ready = 1;
 }
-window.holdfast = { get world() { return world; }, get S() { return S; }, cam, open, pick, setKind: (n, v) => { setKind(n, v); draw(); }, toggle, restore, hide, state: () => ({ id, kind, k, focus, level: world.level, bare, film: reel.on }),
+window.holdfast = { get world() { return world; }, pace, get S() { return S; }, levels: LEVELS.length - 1, cam, open, pick, setKind: (n, v) => { setKind(n, v); draw(); }, toggle, restore, hide, state: () => ({ id, kind, k, focus, level: world.level, bare, film: reel.on }),
   /** For the checks: let `sec` seconds pass at once, then draw one frame and keep still. */
   hold(sec, dt = .1) { shotMode = world.held = true; const b = world.sky.bake; world.sky.bake = () => {}; for (let t = 0; t < sec; t += dt) step(dt); world.sky.bake = b; world.sky.bake(world.scene); place(9); step(.01); moveSpots(); chip(); world.render(); }, free() { shotMode = world.held = false; last = 0; } };
 start();

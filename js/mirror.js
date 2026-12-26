@@ -6,12 +6,12 @@ export const UNMIRRORED = 1;
 export const unmirror = o => { o.traverse(q => q.layers.set(UNMIRRORED)); return o; };
 const UP = new THREE.Vector3(0, 1, 0), FLIP = new THREE.Matrix4().makeScale(-1, 1, 1), HALF = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
 export class Mirror {
-  constructor(r) { this.r = r; this.cam = new THREE.PerspectiveCamera(); this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; this.R = new THREE.Matrix4(); this.plane = new THREE.Plane(); this.n = 0; this.count = 0; this.q = new THREE.Vector4(); this.y = NaN; this.black = new THREE.Color(0); this.was = new THREE.Color(); }
+  constructor(r) { this.r = r; this.cam = new THREE.PerspectiveCamera(); this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; this.R = new THREE.Matrix4(); this.plane = new THREE.Plane(); this.count = 0; this.q = new THREE.Vector4(); this.y = NaN; this.black = new THREE.Color(0); this.was = new THREE.Color(); }
   resize(w, h) { w = Math.max(16, Math.round(w)); h = Math.max(16, Math.round(h)); if (this.rt?.width === w && this.rt.height === h) return; this.rt?.dispose(); this.rt = shown(new THREE.WebGLRenderTarget(w, h, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })); this.y = NaN; }
   off() { U.uMirY.value.y = 0; U.tMirror.value = blank; this.y = NaN; }
-  /** Draw what a still surface at height `y` would show. `every`: 2 draws it in every second picture only; the spot each point looks up stays right in between. */
-  draw(scene, cam, y, power, every = 1, near = .2) {
-    if (cam.matrixWorld.elements[13] < y + .05) return this.off(); U.uMirY.value.set(y, power, near); if (this.n++ % every && Math.abs(this.y - y) < .2) return; this.y = y; this.count++;
+  /** Draw what a still surface at height `y` would show. Without `fresh` the last one is kept; the spot each point looks up stays right in between. */
+  draw(scene, cam, y, power, fresh = true, near = .2) {
+    if (cam.matrixWorld.elements[13] < y + .05) return this.off(); U.uMirY.value.set(y, power, near); if (!fresh && Math.abs(this.y - y) < .2) return; this.y = y; this.count++;
     const c = this.cam, R = this.R.set(1, 0, 0, 0, 0, -1, 0, 2 * y, 0, 0, 1, 0, 0, 0, 0, 1), P = c.projectionMatrix, e = P.elements, q = this.q;
     c.matrixWorld.multiplyMatrices(R, cam.matrixWorld); c.matrixWorldInverse.multiplyMatrices(cam.matrixWorldInverse, R); P.copy(cam.projectionMatrix); c.near = cam.near; c.far = cam.far;
     // tilt the near side of the view so that it lies on the water: nothing below the surface may show
