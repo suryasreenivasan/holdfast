@@ -76,6 +76,7 @@ Short films, rendered in Blender from the same models and the same physics as th
 This is an explainer, not an engineering tool. It doesn’t work out the real forces on a building, and it can’t tell you whether a building would survive a storm.
 
 - Main dimensions come from the sources below. Details, surroundings and the inside of the walls are simplified.
+- Plants, stones, lamps, parked cars and lit windows around the structures show what kind of place it is. They are scattered by the code, not copied from a map.
 - Movement is exaggerated so that you can see it. The page says so when it happens.
 - The bridge’s sideways movement is **our estimate**: about 2 m at 70 mph (the 1982 storm bowed it by 6 to 7 ft), four times as much for double the wind, and never more than the 27.7 ft (8.4 m) limit the bridge district gives.
 - We found no reliable figure for how far the Burj Khalifa sways, so there isn’t one. The page gives its natural rhythm, about 11 seconds, instead.
@@ -94,11 +95,17 @@ Plain HTML, CSS and JavaScript with [three.js](https://threejs.org) (included, M
 - [`js/house.js`](js/house.js), [`js/bridge.js`](js/bridge.js), [`js/burj.js`](js/burj.js), [`js/eiffel.js`](js/eiffel.js), [`js/pisa.js`](js/pisa.js) and [`js/pyramid.js`](js/pyramid.js) build the structures and everything that can be shown or removed. The last three share [`js/site.js`](js/site.js).
 - [`js/kit.js`](js/kit.js) holds one material used by almost everything. It can get wet, form puddles, collect snow where the sky can see it, be cut open, and fade into haze or a bank of fog.
 - [`js/world.js`](js/world.js), [`js/sky.js`](js/sky.js), [`js/precip.js`](js/precip.js) and [`js/water.js`](js/water.js) make the sky, light, rain, snow, lightning and sea. A picture of the scene taken from straight above tells the rain and snow what is under cover.
+- [`js/skins.js`](js/skins.js) makes twelve surfaces when the page opens: concrete, painted steel, wood, shingles, marble, limestone, asphalt, soil, sand, glass, metal and brick. Each holds bumps, roughness and shade. Wet surfaces get darker and shinier.
+- [`js/mirror.js`](js/mirror.js) draws the scene a second time, small and upside down, for the sea, floods and wet ground. The waves break it up.
+- [`js/lens.js`](js/lens.js) finishes every picture: glow around things that give off light, sun between the clouds and in fog, lamps in the rain, and colours for each weather. Arrows and lines keep their exact colour.
+- [`js/surround.js`](js/surround.js), [`js/scatter.js`](js/scatter.js) and [`js/lamps.js`](js/lamps.js) put thousands of plants, stones and lamps around the structures. The same seed puts them in the same spots every time. Things out of view are skipped, and far ones are simpler and fewer.
 - [`js/pieces.js`](js/pieces.js) cuts the models into boards, wall sections and deck sections, and plays back how they move. [`js/quake.js`](js/quake.js) holds the El Centro recording.
 - The movement itself comes from Blender’s rigid body physics. [`dev/blender`](dev/blender) takes the models out of the page, lets them come apart in each disaster, and saves the path of every piece in [`data`](data). The graphics chip moves the pieces, so hundreds of them cost very little.
 - [`js/features.js`](js/features.js) has every explanation next to its sources.
 
-The picture gets simpler by itself if the device is slow. On a laptop with Intel UHD graphics, at 1366 x 768, it ran at 56 to 60 frames a second in the strongest hurricane and tsunami, with everything breaking. Lightning brightens the sky slowly and never flashes quickly. With reduced motion turned on, the flashes, the sway and the camera flights stop, and a film waits as a picture until you press Play. After that, films start by themselves.
+The picture gets simpler by itself if the device is slow. The page has eight quality levels and looks at the time between pictures, 40 at a time, leaving out the four slowest. Over 19 ms (under 53 pictures a second) it goes one level down, and over 34 ms two. After a few seconds of keeping up it tries one level up again, and waits longer if that level was too slow before. If two steps down don’t help, the screen sets the pace, so it goes back up. Reflections, glow, light in the air and the number of plants shrink first, then the picture gets coarser. Only the last level leaves out reflections, glow, light in the air and surface textures.
+
+On a laptop with Intel UHD graphics, at 1366 x 768, it ran at 57 to 60 frames a second in all six places in clear weather, a lightning storm and the strongest hurricane, and in a flood at the house and the bridge. It settled on levels 1 to 6, all with every effect on. The price is sharpness: in storms the house, the bridge and the Eiffel Tower are drawn at 65% of the screen’s width and height and scaled up, and a flood at the house at 57%. Lightning brightens the sky slowly and never flashes quickly. With reduced motion turned on, the flashes, the sway and the camera flights stop, and a film waits as a picture until you press Play. After that, films start by themselves.
 
 ## Run it and check it
 
@@ -111,7 +118,9 @@ Then open http://127.0.0.1:8876. The checks need Python and Edge or Chrome, noth
 ```
 python dev/test_text.py        words, sources, links
 python dev/test_page.py        the page itself, in many short parts
+python dev/test_effects.py     reflections, glow, light, textures, colours, plants
 python dev/speed.py bridge     frame rate on this computer
+python dev/cost.py bridge      time each picture takes at the same quality level
 python dev/pictures.py         takes the pictures above again
 ```
 

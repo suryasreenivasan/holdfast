@@ -10,7 +10,7 @@ const G = (con, sat, lo, hi, vig = .08) => ({ con, sat, lo: V3(...lo), hi: V3(..
 export const GRADES = {
   clear: G(1.08, 1.20, [-.004, .000, .012], [.026, .016, .002]), wind: G(1.09, 1.12, [-.004, .003, .014], [.018, .014, .006]), rain: G(1.05, .86, [-.012, .002, .020], [-.004, .006, .014], .14),
   hurricane: G(1.12, .74, [-.014, .008, .014], [-.012, .010, -.004], .32), storm: G(1.14, .82, [-.016, -.004, .034], [-.012, .002, .026], .32), heat: G(1.06, 1.14, [.018, .006, -.012], [.044, .024, -.020], .10),
-  snow: G(1.05, .92, [-.008, .004, .026], [.004, .012, .022], .06), fog: G(1.12, .98, [.004, .008, .018], [.026, .018, .006], .07), quake: G(1.10, .98, [.008, .003, -.004], [.030, .018, -.010], .12),
+  snow: G(1.05, .92, [-.008, .004, .026], [.004, .012, .022], .06), fog: G(1.24, .98, [.004, .008, .018], [.026, .018, .006], .07), quake: G(1.10, .98, [.008, .003, -.004], [.030, .018, -.010], .12),
   tsunami: G(1.09, .88, [-.014, .008, .018], [-.002, .012, .010], .16), flood: G(1.06, .84, [-.004, .008, .008], [.008, .014, .000], .16),
 };
 const blend = (a, b, t) => { for (const k of ['con', 'sat', 'vig']) a[k] = mix(a[k], b[k], t); a.lo.lerp(b.lo, t); a.hi.lerp(b.hi, t); };
@@ -84,7 +84,7 @@ export class Lens {
     // light in the air: sunbeams where the sun shines through gaps, a halo around lamps
     const L = this.lightU, { sun, lamp } = this;
     if (this.lit) { if (this.turn) {
-      const s = w.sun.shadow; L.tDepth.value = this.main.depthTexture; L.tSh.value = s.map ? s.map.depthTexture : null; L.mSh.value = s.matrix; this.inv.multiplyMatrices(w.cam.matrixWorld, w.cam.projectionMatrixInverse); L.uEye.value.setFromMatrixPosition(w.cam.matrixWorld); L.uSun.value = L.tSh.value ? sun * mix(8.5, 4, clamp(n.bank * 1.5)) : 0; L.uLamp.value = lamp; const wide = w.place.shadow[3], broken = clamp(1 - Math.abs(n.cover - .5) * 2); L.uAirK.value = .012 + .05 * n.rain + .11 * clamp(n.bank) + .05 * n.snowfall; L.uOpen.value = mix(.56, .455, clamp(n.cover + n.bank * 1.2)); L.uMean.value = clamp(.5 + (L.uOpen.value - .5) * 4, .2, .8); L.uFar.value = wide * 3.6; L.uWide.value = wide * 2.2; L.uThick.value = (.16 + .5 * broken + .25 * n.rain) / L.uFar.value;
+      const s = w.sun.shadow; L.tDepth.value = this.main.depthTexture; L.tSh.value = s.map ? s.map.depthTexture : null; L.mSh.value = s.matrix; this.inv.multiplyMatrices(w.cam.matrixWorld, w.cam.projectionMatrixInverse); L.uEye.value.setFromMatrixPosition(w.cam.matrixWorld); L.uSun.value = L.tSh.value ? sun * mix(8.5, 2.2, clamp(n.bank * 1.5)) : 0; L.uLamp.value = lamp; const wide = w.place.shadow[3], broken = clamp(1 - Math.abs(n.cover - .5) * 2); L.uAirK.value = .012 + .05 * n.rain + .11 * clamp(n.bank) + .05 * n.snowfall; L.uOpen.value = mix(.56, .455, clamp(n.cover + n.bank * 1.2)); L.uMean.value = clamp(.5 + (L.uOpen.value - .5) * 4, .2, .8); L.uFar.value = wide * 3.6; L.uWide.value = wide * 2.2; L.uThick.value = (.16 + .5 * broken + .25 * n.rain) / L.uFar.value;
       L.uSteps.value = Math.min(16, this.steps || 6); this.pass(this.beam, this.rough); this.soft.uniforms.t.value = this.rough.texture; this.soft.uniforms.uP.value.set(1 / this.rough.width, 1 / this.rough.height); this.pass(this.soft, this.light); }
       E.tLight.value = this.light.texture; E.uLightK.value = 1; d.beams = L.uSun.value > .01; d.lamps = lamp > .01;
     } else E.uLightK.value = 0;

@@ -2,9 +2,9 @@
 import base64, json, pathlib, sys, time
 from edge import Page
 VIEWS = {
-    "bridge": [("clear", .5), ("fog", .6), ("storm", .7), ("wind", .7), ("quake", .3)], "house": [("clear", .5), ("rain", .6), ("storm", .7), ("snow", .6), ("flood", .4)],
-    "burj": [("clear", .5), ("storm", .7), ("fog", .6), ("flood", .4)], "eiffel": [("clear", .5), ("rain", .6), ("storm", .7), ("flood", .4)],
-    "pisa": [("clear", .5), ("rain", .6), ("storm", .7), ("flood", .4)], "pyramid": [("clear", .5), ("heat", .7), ("storm", .7), ("flood", .4)]}
+    "bridge": [("clear", .5), ("fog", .6), ("storm", .7), ("wind", .7), ("quake", .3)], "house": [("clear", .5), ("rain", .6), ("storm", .7), ("snow", .6), ("flood", .4), ("wind", .7)],
+    "burj": [("clear", .5), ("storm", .7), ("fog", .6), ("flood", .4), ("wind", .7)], "eiffel": [("clear", .5), ("rain", .6), ("storm", .7), ("flood", .4), ("wind", .7)],
+    "pisa": [("clear", .5), ("rain", .6), ("storm", .7), ("flood", .4), ("wind", .7)], "pyramid": [("clear", .5), ("heat", .7), ("storm", .7), ("flood", .4), ("wind", .7)]}
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 for name in sys.argv[2:] or VIEWS:
     with Page(f"index.html#{name}", size=(1366, 768), limit=58) as p:
