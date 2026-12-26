@@ -1,5 +1,6 @@
 // Shared pieces: the uniforms every shader reads, the air and fog, one weathered material, and a small geometry builder.
 import * as THREE from '../vendor/three/three.module.js';
+import { SKIN } from './skins.js';
 export { THREE };
 
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -20,7 +21,7 @@ const noiseTexture = (() => {
     d[i] = 255 * clamp((fbm(u, v, 4, 0) - .5) * 1.5 + .5); d[i + 1] = 255 * clamp((fbm(u, v, 16, 9) - .5) * 1.5 + .5); d[i + 2] = 255 * clamp(lump(u, v)); d[i + 3] = 255 * rnd(); }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 })();
-const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
+export const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
 /** Where every loose piece is: one row per piece, holding its movement, its turn (a quaternion) and its middle. Row 0 never moves. */
 export const pieceTexture = n => { const d = new Float32Array(n * 12); for (let i = 0; i < n; i++) d[i * 12 + 7] = 1; const t = new THREE.DataTexture(d, 3, n, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
 export const NOPIECES = pieceTexture(1);
@@ -44,7 +45,9 @@ export const U = {
   uWind: { value: V3() }, uGust: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uFrost: { value: 0 }, uHeat: { value: 0 },
   tTop: { value: blank }, uTop: { value: new THREE.Vector4(0, 0, 1, 1) }, uTopH: { value: new THREE.Vector2(1, 0) }, uTopL: { value: 0 }, uAO: { value: 1 },
   uCutA: { value: V3(1e6, 1e6, 1e6) }, uCutB: { value: V3(1e6, 1e6, 1e6) }, uCut: { value: 0 },
-  tPc: { value: NOPIECES },
+  tPc: { value: NOPIECES }, calm: false,
+  tMirror: { value: blank }, uMirror: { value: new THREE.Matrix4() }, uMirY: { value: V3() }, uMirPass: { value: 0 }, uExp: { value: 1 }, // the reflection: the picture, where to look it up, its height and strength, and whether it is being drawn now
+  tSkin: { value: null }, uSkin: { value: 1 }, uLamp: { value: 0 }, // surfaces made by skins.js; how bright lamps and windows are
   uSway: { value: new THREE.Vector4() }, uSway2: { value: new THREE.Vector4() }, uGlowPart: { value: 0 },
 };
 
@@ -85,10 +88,21 @@ vec3 murk(vec3 c,vec3 ro,vec3 p){
   return c;
 }
 `;
+/** What a level surface shows of its surroundings. `s` is how its normal leans, `soft` how blurred it is. Red, green and blue are already multiplied by alpha: how much of the view something fills.
+ *  The reflection is stored the way the screen shows it; `light` turns that back into the light it stands for (the reverse of the renderer's film curve). */
+export const MIRROR = /* glsl */`uniform sampler2D tMirror; uniform mat4 uMirror; uniform vec3 uMirY; uniform float uMirPass,uExp;
+vec3 light(vec3 c){ c=mat3(.64304,.05927,.00596,.31119,.93144,.06393,.04578,.00929,.93012)*pow(clamp(c,0.,.985),vec3(2.2)); c=min(c,.96); vec3 a=1.-.983729*c,b=.432951*c-.0245786,q=.238081*c+.000090537; return mat3(1.76474,-.14703,-.03634,-.67578,1.16025,-.16244,-.08896,-.01322,1.19877)*((b+sqrt(b*b+4.*a*q))/(2.*a))*(.6/uExp); }
+vec4 mirrored(vec3 p,vec2 s,float soft){
+  vec4 m=uMirror*vec4(p.x,uMirY.x,p.z,1.); vec2 u=m.xy/m.w,f=normalize(p.xz-cameraPosition.xz); vec2 o=vec2((s.x*f.y-s.y*f.x)*.30,dot(s,f)*1.15);
+  vec2 e=smoothstep(vec2(-.02),vec2(.05),u)*smoothstep(vec2(1.02),vec2(.95),u); u+=o; u.y=clamp(u.y,.004,.996);
+  vec4 c=textureLod(tMirror,u,soft)*.5+textureLod(tMirror,u+vec2(0.,o.y*.55+.006*soft),soft+.6)*.25+textureLod(tMirror,u-vec2(0.,o.y*.45+.006*soft),soft+.6)*.25; float a=max(c.a,max(c.r,max(c.g,c.b))); return a<.004?vec4(0.):vec4(max(light(c.rgb/a),vec3(0.))*a,a)*(e.x*e.y*uMirY.y);
+}
+`;
+export const mirrorUniforms = () => ({ tMirror: U.tMirror, uMirror: U.uMirror, uMirY: U.uMirY, uMirPass: U.uMirPass, uExp: U.uExp });
 export const airUniforms = () => Object.fromEntries(['tNoise', 'uTime', 'uSunDir', 'uSunCol', 'uZen', 'uHor', 'uGnd', 'uBank', 'uBankCol', 'uFlashDir', 'uGlow', 'uHaze', 'uHazeH', 'uFlash', 'uDark', 'uCover', 'uDrift', 'uWind', 'uPx', 'uWet', 'uSnow'].map(k => [k, U[k]]));
 
 const COMMON = /* glsl */`
-uniform float uWet,uSnow,uFrost,uAO,uCut,uGust,uHeat,uGlowPart; uniform vec3 uCutA,uCutB,uWind; uniform sampler2D tTop; uniform vec4 uTop; uniform vec2 uTopH; uniform float uTopL;
+uniform float uWet,uSnow,uFrost,uAO,uCut,uGust,uHeat,uGlowPart,uSkin,uLamp; uniform sampler2DArray tSkin; uniform vec3 uCutA,uCutB,uWind; uniform sampler2D tTop; uniform vec4 uTop; uniform vec2 uTopH; uniform float uTopL;
 varying vec3 vRp; varying vec2 vUvM;
 #ifdef USE_TINT
 varying vec4 vTint;
@@ -96,6 +110,8 @@ varying vec4 vTint;
 float topH(vec2 xz){ vec2 q=(xz-uTop.xy)*uTop.zw+.5; if(any(greaterThan(abs(q-.5),vec2(.495)))) return -1e4; return uTopH.y+uTopH.x*(1.-texture2D(tTop,q).r); }
 float topL(vec2 xz,float y,float R){ vec2 q=(xz-uTop.xy)*uTop.zw+.5; vec2 e=step(abs(q-.5),vec2(.49)); return e.x*e.y*smoothstep(0.,R,uTopH.y+uTopH.x*(1.-textureLod(tTop,q,uTopL).r)-y); }
 float tex(vec2 p){ return texture2D(tNoise,p).r; }
+// Lit windows: q counts windows, w is where the glass is, share is how many have somebody at home. Far away it becomes single points of light, never smaller than the screen can show.
+float lits(vec2 q,float w,float share){ vec2 f=fwidth(q); float l=max(0.,ceil(log2(max(max(f.x,f.y)*1.4,1e-3)))),s=exp2(l); vec2 c=q/s,e=abs(fract(c)-.5); float r=h21(floor(c)+l*17.+3.),o=step(.5,l); return step(1.-share*mix(1.,.5,o),r)*mix(w,1.-smoothstep(.12,.46,max(e.x,e.y)),o)*(.5+.6*fract(r*57.3)); }
 float line(float x,float w,float fw){ float d=abs(fract(x-.5)-.5); return (1.-smoothstep(w,w+fw*1.2,d))*clamp(w*2.2/fw+.0,0.,1.); }
 `;
 const SWAY = /* glsl */`uniform vec4 uSway,uSway2; uniform float uTime,uGust; uniform vec3 uWind; varying vec3 vRp; varying vec2 vUvM;
@@ -108,11 +124,14 @@ attribute vec4 tint; varying vec4 vTint;
  * One physically based material that can get wet, collect snow, be cut open and stand in the fog.
  *  surf: GLSL that may change diffuseColor, roughnessFactor, metalnessFactor, wn (world normal), porous, holds (snow)
  *  move: GLSL that may move `w` (world position), given `r` (its resting place)
+ *  skin: the name of a surface from skins.js; grain: metres per tile if not its own; bump, stain, gloss: how strongly its normal, colour and roughness show; along: follow the texture coordinates (in metres) instead of the walls and floors of the world; turn: the grain runs upwards. `surf` may set skL, the number of another surface
+ *  lit:  the surface may give off light: `surf` sets glow
  *  cut:  how far this layer keeps back from the cut (metres), or undefined to never be cut
  */
 export function material(o = {}) {
-  const { surf = '', move = '', cut, snow = 1, porous = .6, tint = false, head = '', vhead = '', ao = true, wet = 1, glowPart, pieces = false, uniforms = {}, ...std } = o;
-  const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, ...std }); m.defines = { ...m.defines, ...(tint ? { USE_TINT: '' } : {}) };
+  const { surf = '', move = '', cut, snow = 1, porous = .6, tint = false, head = '', vhead = '', ao = true, wet = 1, glowPart, pieces = false, uniforms = {}, skin, grain, bump = 1, stain = 1, gloss = 1, along = false, turn = false, lit = false, ...std } = o; const K = skin && SKIN[skin];
+  const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, ...(std.alphaToCoverage ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor } : {}), ...std }); // soft edges must not look like light to lens.js
+  m.defines = { ...m.defines, ...(tint ? { USE_TINT: '' } : {}) };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + (pieces ? PIECE + 'varying vec3 vRn,vWp; flat varying vec4 vQ; vec3 rest0;\n' : '') + vhead)
@@ -128,27 +147,30 @@ export function material(o = {}) {
       #endif
       { vec3 r=w; ${pieces ? 'w=(modelMatrix*vec4(transformed,1.)).xyz;' : ''} ${move} } ${pieces ? 'vWp=w; transformed-=FROM;' : ''}
       vec4 mvPosition=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*mvPosition;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + AIR + COMMON + (pieces ? 'varying vec3 vRn,vWp; flat varying vec4 vQ; vec3 qr(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }\n#define AT vWp\n' : '#define AT vRp\n') + head)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + AIR + MIRROR + COMMON + (pieces ? 'varying vec3 vRn,vWp; flat varying vec4 vQ; vec3 qr(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }\n#define AT vWp\n' : '#define AT vRp\n') + head)
       .replace('#include <clipping_planes_fragment>', cut === undefined ? '' : `if(uCut>0.){ vec3 a=uCutA+${cut.toFixed(3)}*vec3(1.,0.,1.),b=uCutB-${cut.toFixed(3)}*vec3(1.,0.,1.); if(all(greaterThan(vRp,a))&&all(lessThan(vRp,b))) discard; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      ${pieces ? 'vec3 wn=normalize(vRn)*(gl_FrontFacing?1.:-1.);' : 'vec3 wn=inverseTransformDirection(normal,viewMatrix);'} vec3 gn=wn; float porous=${porous.toFixed(2)},holds=${snow.toFixed(2)},occ=1.; float dist0=length(vViewPosition);
+      ${pieces ? 'vec3 wn=normalize(vRn)*(gl_FrontFacing?1.:-1.);' : 'vec3 wn=inverseTransformDirection(normal,viewMatrix);'} vec3 gn=wn; float porous=${porous.toFixed(2)},holds=${snow.toFixed(2)},occ=1.,dip=0.,mirK=0.; vec3 glow=vec3(0.); float dist0=length(vViewPosition);${K ? ` float skL=${K[0]}.;` : ''}
       ${tint ? 'diffuseColor.rgb*=vTint.rgb;' : ''}
       ${surf}
+      ${K ? `if(uSkin>.5&&uMirPass<.5){ ${along ? `vec2 su=vUvM; vec3 a0=dFdx(vRp),a1=dFdy(vRp); vec2 b0=dFdx(su),b1=dFdy(su); vec3 c1=cross(a1,gn),c0=cross(gn,a0),tu=c1*b0.x+c0*b1.x,tv=c1*b0.y+c0*b1.y; float tm=inversesqrt(max(max(dot(tu,tu),dot(tv,tv)),1e-12)); tu*=tm; tv*=tm;` : 'vec3 an=abs(gn),tu=vec3(1.,0.,0.),tv=vec3(0.,1.,0.); vec2 su=vRp.xy; if(an.y>.7){ su=vRp.xz; tv=vec3(0.,0.,1.); } else if(an.x>an.z){ su=vRp.zy; tu=vec3(0.,0.,1.); }'}${turn ? ' su=su.yx; { vec3 t0=tu; tu=tv; tv=t0; }' : ''}
+        vec4 sk=texture(tSkin,vec3(su*${(1 / (grain || K[1])).toFixed(4)},skL)); vec2 nb=(sk.xy*2.-1.)*${bump.toFixed(2)}*(1.-.5*uWet*max(gn.y,0.)); wn=normalize(wn+tu*nb.x+tv*nb.y); float fs=1.-.85*smoothstep(${((grain || K[1]) * 7).toFixed(1)},${((grain || K[1]) * 30).toFixed(1)},dist0); /* from afar the pattern would be seen to repeat */ diffuseColor.rgb*=1.+(sk.z*2.-1.)*${stain.toFixed(2)}*fs; roughnessFactor=clamp(roughnessFactor+(sk.w-.5)*${(.5 * gloss).toFixed(2)},.04,1.); dip=(.5-sk.z)*.35; }` : ''}
       ${pieces ? 'wn=qr(vQ,wn); gn=qr(vQ,gn);' : ''}
       float open=1.;
       ${ao ? `if(uAO>0.){ vec2 off=AT.xz+gn.xz*.12; float R=uTopH.x*.05+.3,ay=AT.y+.04,aq=R*1.3; vec2 o=off+gn.xz*R*.95; vec3 aa=vec3(R*.62,-R*.62,0.);
         occ*=1.-.17*(topL(o+aa.xx,ay,aq)+topL(o+aa.xy,ay,aq)+topL(o+aa.yx,ay,aq)+topL(o+aa.yy,ay,aq)); open=1.-smoothstep(.05,.35,topH(off)-AT.y); }` : ''}
-      { float up=clamp(gn.y,0.,1.); float w=uWet*mix(.35+.65*up,1.,.0)*(.25+.75*open)*${wet.toFixed(2)}; float pud=smoothstep(.52,.70,tex(vRp.xz*.05)+tex(vRp.xz*.31)*.25-.1)*smoothstep(.985,.999,gn.y)*w*(1.-smoothstep(40.,140.,dist0));
-        diffuseColor.rgb*=mix(1.,1.-.45*porous,w); roughnessFactor=mix(roughnessFactor,max(.16,roughnessFactor*.42),w*.85); roughnessFactor=mix(roughnessFactor,.05,pud); wn=normalize(mix(wn,vec3(0.,1.,0.),pud)); 
+      { float up=clamp(gn.y,0.,1.); float w=uWet*mix(.35+.65*up,1.,.0)*(.25+.75*open)*${wet.toFixed(2)}; float pud=smoothstep(.52,.70,tex(vRp.xz*.05)+tex(vRp.xz*.31)*.25-.1+dip)*smoothstep(.985,.999,gn.y)*w*(1.-smoothstep(40.,140.,dist0));
+        diffuseColor.rgb*=mix(1.,1.-.45*porous,w); roughnessFactor=mix(roughnessFactor,max(.16,roughnessFactor*.42),w*.85); roughnessFactor=mix(roughnessFactor,.05,pud); wn=normalize(mix(wn,vec3(0.,1.,0.),pud)); mirK=uMirY.y*smoothstep(.95,.999,gn.y)*step(abs(AT.y-uMirY.x),uMirY.z)*clamp(pud+w*.42*(1.-.6*porous),0.,1.)*(1.-uMirPass);
         float sn=uSnow*holds*open; if(sn>0.){ float n=tex(vRp.xz*.09)*.6+tex(vRp.xz*.7+vRp.y*.3)*.4; float k=smoothstep(1.02-sn*1.05,1.12-sn*.75,up*(.72+.5*n)); vec3 sc=vec3(.86,.90,.95)*(.93+.1*n);
           diffuseColor.rgb=mix(diffuseColor.rgb,sc,k); roughnessFactor=mix(roughnessFactor,.72,k); metalnessFactor*=1.-k; wn=normalize(mix(wn,normalize(gn+vec3(0.,.5,0.)),k*.8)); } }
       normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=mix(1.,occ,.8); reflectedLight.directDiffuse*=mix(1.,occ,.25);')
-      .replace('#include <opaque_fragment>', `${glowPart ? `outgoingLight=mix(outgoingLight,${glowPart},uGlowPart*.75);` : ''}
+      .replace('#include <opaque_fragment>', `outgoingLight+=glow; if(mirK>.01){ vec3 vd=normalize(AT-cameraPosition); float fr=.05+.95*pow(1.-clamp(dot(-vd,wn),0.,1.),3.6); vec4 m=mirrored(AT,wn.xz*.5,mix(3.2,.4,clamp(mirK*1.4-.4,0.,1.))); float k=clamp(mirK*1.25,0.,1.); outgoingLight+=m.rgb*fr*k-reflectedLight.indirectSpecular*m.a*k; }
+      ${glowPart ? `outgoingLight=mix(outgoingLight,${glowPart},uGlowPart*.75);` : ''}
 #include <opaque_fragment>
-      gl_FragColor.rgb=murk(gl_FragColor.rgb,cameraPosition,AT);`);
+      gl_FragColor.rgb=murk(gl_FragColor.rgb,cameraPosition,AT); ${lit ? 'gl_FragColor.a=uMirPass>.5?1.:1.-clamp(dot(glow,vec3(.6)),0.,1.);' : ''}`);
   };
-  m.customProgramCacheKey = () => surf + move + cut + snow + porous + tint + head + ao + wet + vhead + glowPart + pieces;
+  m.customProgramCacheKey = () => surf + move + cut + snow + porous + tint + head + ao + wet + vhead + glowPart + pieces + [skin, grain, bump, stain, gloss, along, turn, lit];
   return m;
 }
 

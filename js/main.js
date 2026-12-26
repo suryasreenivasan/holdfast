@@ -103,8 +103,8 @@ async function open(n, first) {
   try {
     if (fresh) { loading.step(NAMES[n], .35); await pause(); const m = await import(`./${n}.js`); await pause(); scenes[n] = m.default(world); }
     if (S) { if (focus && S.off.has(focus)) S.set(focus, true); S.show(null); S.leave?.(); world.scene.remove(S.root); U.uSway.value.set(0, 0, 0, 0); U.uSway2.value.set(0, 0, 0, 0); U.uCut.value = 0; U.uGlowPart.value = 0; }
-    focus = null; world.close = false; S = scenes[n]; id = n; world.scene.add(S.root); world.setPlace(S.place); world.setWeather(kind, k); S.enter(); S.show(null); world.weather(.016); S.update(.016, world.t);
-    if (fresh) { loading.step('Mixing light and weather', .6); await pause(); const all = []; world.scene.traverse(o => { if (!o.visible) { all.push(o); o.visible = true; } }); const c = world.r.compileAsync(world.scene, world.cam); all.forEach(o => { o.visible = false; }); await c; loading.step('Almost there', .92); await pause(); }
+    focus = null; world.close = false; S = scenes[n]; id = n; world.scene.add(S.root); world.setPlace(S.place); world.flood = S.flood; world.setWeather(kind, k); S.enter(); S.show(null); world.weather(.016); S.update(.016, world.t);
+    if (fresh) { loading.step('Mixing light and weather', .6); await pause(); const all = []; world.scene.traverse(o => { if (!o.visible) { all.push(o); o.visible = true; } }); world.r.setRenderTarget(world.lens.main); const c = world.r.compileAsync(world.scene, world.cam); world.r.setRenderTarget(null); all.forEach(o => { o.visible = false; }); await c; loading.step('Almost there', .92); await pause(); }
     world.heights(); world.shade(); goTo(S.home, true); flow.key = null; flow(); draw(); place(0); world.render(); last = 0; loading.done(); say(`${PLACES[id].full}. ${PLACES[id].weather[kind][0]}.`);
   } catch (e) { console.error(e); loading.fail(/import|fetch|module/i.test(String(e)) ? 'Part of the page did not load. Check your connection, then try again.' : 'Something went wrong while drawing. Try again, or try another browser.'); } finally { busy = false; }
 }
@@ -143,5 +143,5 @@ async function start() {
 }
 window.holdfast = { get world() { return world; }, get S() { return S; }, cam, open, pick, setKind: (n, v) => { setKind(n, v); draw(); }, toggle, restore, hide, state: () => ({ id, kind, k, focus, level: world.level, bare, film: reel.on }),
   /** For the checks: let `sec` seconds pass at once, then draw one frame and keep still. */
-  hold(sec, dt = .1) { shotMode = true; const b = world.sky.bake; world.sky.bake = () => {}; for (let t = 0; t < sec; t += dt) step(dt); world.sky.bake = b; world.sky.bake(world.scene); place(9); step(.01); moveSpots(); chip(); world.render(); }, free() { shotMode = false; last = 0; } };
+  hold(sec, dt = .1) { shotMode = world.held = true; const b = world.sky.bake; world.sky.bake = () => {}; for (let t = 0; t < sec; t += dt) step(dt); world.sky.bake = b; world.sky.bake(world.scene); place(9); step(.01); moveSpots(); chip(); world.render(); }, free() { shotMode = world.held = false; last = 0; } };
 start();

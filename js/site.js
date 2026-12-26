@@ -5,7 +5,7 @@ import { Wreck, Puffs, ruin } from './pieces.js';
 import { group } from './show.js';
 
 /** Walls with rows of windows for whole towns. Colour comes from the geometry; `tall` and `wide` are the size of one window bay in metres. */
-export const windows = (wide = 2.6, tall = 3.5, o = {}) => material({ tint: true, roughness: .85, ao: false, porous: .4, ...o, surf: `{ float a=abs(gn.x)>abs(gn.z)?vRp.z:vRp.x; vec2 q=vec2(a/${wide.toFixed(2)},vRp.y/${tall.toFixed(2)}),f=fwidth(q),c=abs(fract(q)-.5); float w=step(c.x,.22)*step(c.y,.32); w=mix(w,.26,smoothstep(.15,.5,max(f.x,f.y)))*step(abs(gn.y),.4)*(1.-vTint.a); vec3 pane=vec3(.055,.065,.075)*(.6+.8*h21(floor(q))); diffuseColor.rgb*=.86+.26*tex(vec2(a,vRp.y)*.03); diffuseColor.rgb=mix(diffuseColor.rgb,pane,w*.82); roughnessFactor=mix(roughnessFactor,.2,w); }` });
+export const windows = (wide = 2.6, tall = 3.5, o = {}) => material({ skin: 'concrete', grain: 5, bump: .6, stain: .6, lit: true, tint: true, roughness: .85, ao: false, porous: .4, ...o, surf: `{ float a=abs(gn.x)>abs(gn.z)?vRp.z:vRp.x; vec2 q=vec2(a/${wide.toFixed(2)},vRp.y/${tall.toFixed(2)}),f=fwidth(q),c=abs(fract(q)-.5); float w=step(c.x,.22)*step(c.y,.32); w=mix(w,.26,smoothstep(.15,.5,max(f.x,f.y)))*step(abs(gn.y),.4)*(1.-vTint.a); vec3 pane=vec3(.055,.065,.075)*(.6+.8*h21(floor(q))); diffuseColor.rgb*=.86+.26*tex(vec2(a,vRp.y)*.03); diffuseColor.rgb=mix(diffuseColor.rgb,pane,w*.82); roughnessFactor=mix(roughnessFactor,.2,w); glow=vec3(1.,.60,.27)*lits(q,w,.45)*uLamp*.62*step(abs(gn.y),.5); }` });
 
 /**
  * Everything a place needs besides its model.
