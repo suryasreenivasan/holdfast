@@ -89,13 +89,13 @@ vec3 murk(vec3 c,vec3 ro,vec3 p){
 }
 `;
 /** What a level surface shows of its surroundings. `s` is how its normal leans, `soft` how blurred it is. Red, green and blue are already multiplied by alpha: how much of the view something fills.
- *  The reflection is stored the way the screen shows it; `light` turns that back into the light it stands for (the reverse of the renderer's film curve). */
+ *  Spray and other thin things add a little light without covering anything. The reflection is stored the way the screen shows it; `light` turns that back into the light it stands for (the reverse of the renderer's film curve). */
 export const MIRROR = /* glsl */`uniform sampler2D tMirror; uniform mat4 uMirror; uniform vec3 uMirY; uniform float uMirPass,uExp;
 vec3 light(vec3 c){ c=mat3(.64304,.05927,.00596,.31119,.93144,.06393,.04578,.00929,.93012)*pow(clamp(c,0.,.985),vec3(2.2)); c=min(c,.96); vec3 a=1.-.983729*c,b=.432951*c-.0245786,q=.238081*c+.000090537; return mat3(1.76474,-.14703,-.03634,-.67578,1.16025,-.16244,-.08896,-.01322,1.19877)*((b+sqrt(b*b+4.*a*q))/(2.*a))*(.6/uExp); }
 vec4 mirrored(vec3 p,vec2 s,float soft){
   vec4 m=uMirror*vec4(p.x,uMirY.x,p.z,1.); vec2 u=m.xy/m.w,f=normalize(p.xz-cameraPosition.xz); vec2 o=vec2((s.x*f.y-s.y*f.x)*.30,dot(s,f)*1.15);
   vec2 e=smoothstep(vec2(-.02),vec2(.05),u)*smoothstep(vec2(1.02),vec2(.95),u); u+=o; u.y=clamp(u.y,.004,.996);
-  vec4 c=textureLod(tMirror,u,soft)*.5+textureLod(tMirror,u+vec2(0.,o.y*.55+.006*soft),soft+.6)*.25+textureLod(tMirror,u-vec2(0.,o.y*.45+.006*soft),soft+.6)*.25; float a=max(c.a,max(c.r,max(c.g,c.b))); return a<.004?vec4(0.):vec4(max(light(c.rgb/a),vec3(0.))*a,a)*(e.x*e.y*uMirY.y);
+  vec4 c=textureLod(tMirror,u,soft)*.5+textureLod(tMirror,u+vec2(0.,o.y*.55+.006*soft),soft+.6)*.25+textureLod(tMirror,u-vec2(0.,o.y*.45+.006*soft),soft+.6)*.25; vec4 q=c.a<.004?vec4(0.):vec4(max(light(min(c.rgb/c.a,vec3(1.))),vec3(0.))*c.a,c.a); q.rgb+=pow(max(c.rgb-c.a,vec3(0.)),vec3(2.2))*(.6/uExp); return q*(e.x*e.y*uMirY.y);
 }
 `;
 export const mirrorUniforms = () => ({ tMirror: U.tMirror, uMirror: U.uMirror, uMirY: U.uMirY, uMirPass: U.uMirPass, uExp: U.uExp });
@@ -168,7 +168,7 @@ export function material(o = {}) {
       .replace('#include <opaque_fragment>', `outgoingLight+=glow; if(mirK>.01){ vec3 vd=normalize(AT-cameraPosition); float fr=.05+.95*pow(1.-clamp(dot(-vd,wn),0.,1.),3.6); vec4 m=mirrored(AT,wn.xz*.5,mix(3.2,.4,clamp(mirK*1.4-.4,0.,1.))); float k=clamp(mirK*1.25,0.,1.); outgoingLight+=m.rgb*fr*k-reflectedLight.indirectSpecular*m.a*k; }
       ${glowPart ? `outgoingLight=mix(outgoingLight,${glowPart},uGlowPart*.75);` : ''}
 #include <opaque_fragment>
-      gl_FragColor.rgb=murk(gl_FragColor.rgb,cameraPosition,AT); ${lit ? `{ float e=clamp(dot(glow,vec3(.6)),0.,1.); e=e<.04?0.:.32+.68*e; ${lit === 'only' ? 'gl_FragColor=vec4(glow,e);' : 'gl_FragColor.a=uMirPass>.5?1.:1.-e;'} }` : ''}`);
+      gl_FragColor.rgb=murk(gl_FragColor.rgb,cameraPosition,AT); ${std.alphaToCoverage ? 'if(uMirPass>.5) gl_FragColor.a=1.;' : ''} ${lit ? `{ float e=clamp(dot(glow,vec3(.6)),0.,1.); e=e<.04?0.:.32+.68*e; ${lit === 'only' ? 'gl_FragColor=vec4(glow,e);' : 'gl_FragColor.a=uMirPass>.5?1.:1.-e;'} }` : ''}`);
   };
   m.customProgramCacheKey = () => surf + move + cut + snow + porous + tint + head + ao + wet + vhead + glowPart + pieces + [skin, grain, bump, stain, gloss, along, turn, lit];
   return m;

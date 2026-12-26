@@ -34,8 +34,9 @@ def place(name):
         ok(f"plants, stones and other things stand around it ({r[0]}, {r[1]} in view)", r[0] > 1500 and 200 < r[1] < r[0], r); ok("fewer are drawn on a slow computer, none from far away", r[2] < r[1] * .8 and r[3] == 0 and r[5] == r[1], r)
         r = p.js("T.without('plants')"); ok("they show in the picture", r[1] > .02, r)
         # mirror: a real second picture, only where there is water
-        p.js("T.go('flood',.8)"); r = p.js("""(()=>{const w=T.w,a=w.mirror.count;const d=T.without('mirror');w.render();const m=w.mirror.rt,px=new Uint8Array(m.width*m.height*4);w.r.readRenderTargetPixels(m,0,0,m.width,m.height,px);let n=0;for(let i=3;i<px.length;i+=4)n+=px[i]>40;return [w.mirror.count-a,n/(px.length/4)*100,d]})()""")
+        p.js("T.go('flood',.8)"); r = p.js("""(()=>{const w=T.w,a=w.mirror.count;const d=T.without('mirror');w.render();const m=w.mirror.rt,px=new Uint8Array(m.width*m.height*4);w.r.readRenderTargetPixels(m,0,0,m.width,m.height,px);let n=0,thin=0;for(let i=3;i<px.length;i+=4){n+=px[i]>40;thin+=px[i]>8&&Math.max(px[i-1],px[i-2],px[i-3])>px[i]+12}return [w.mirror.count-a,n/(px.length/4)*100,d,thin/Math.max(n,1)*100]})()""")
         ok("a flood reflects what stands in it: a second picture is drawn", r[0] > 0 and r[1] > 1, r); ok("and shows on the water", r[2][0] > .05, r)
+        ok("the mirror stores solid things as solid, so none of them glares in the water", r[3] < 1, r[3])
         p.js("T.go('clear')"); r = p.js("(()=>{const w=T.w,a=w.mirror.count;w.render();w.render();return [w.mirror.count-a,w.place.sea!==undefined]})()"); ok("no mirror is drawn where there is no water or wet ground", (r[0] > 0) == r[1], r)
         # glow: only from things that give off light
         r = p.js("(()=>{const s=T.shine();return [T.w.lens.drew.bloom,s]})()"); ok("in clear weather nothing glows: not the sky, not white walls", r[0] == 0 and r[1][0] < .02, r)
@@ -49,6 +50,9 @@ def place(name):
         r = p.js("""(async()=>{const {PLACES}=await import('/js/features.js'),F=PLACES[holdfast.state().id].features,w=T.w;let n=0,worst=0;for(const f in F){T.h.S.restore(true);holdfast.setKind('clear');holdfast.pick(f);holdfast.hold(2,.2);const m=T.raw(),a=T.pic();w.off.add('grade');const b=T.pic();w.off.delete('grade');if(a.length!==m.length)return 'sizes differ';for(let i=0;i<m.length;i+=4)if(Math.abs(m[i+3]-217)<2){n++;for(let c=0;c<3;c++)worst=Math.max(worst,Math.abs(a[i+c]-b[i+c]))}}holdfast.pick(null);return [n,worst]})()"""); ok("arrows and lines keep their exact colour", r[0] > 50 and r[1] <= 3, r)
         # every step of quality draws without a complaint
         p.js("T.go('storm',.9)"); r = p.js("(()=>{const o=[];for(let l=0;l<=holdfast.levels;l++){T.w.setLevel(l);T.w.render();const d=T.w.lens.drew;o.push([d.bloom,d.lamps,T.w.r.getContext().getError()])}return o})()"); ok("all quality levels draw, and the last one without extras", all(q[2] == 0 for q in r) and all(q[0] > 0 and q[1] for q in r[:-1]) and r[-1][0] == 0 and not r[-1][1], r)
+        # lamps that stand on a building go out when it breaks, and come back with it
+        p.js("T.w.setLevel(2);T.go('storm',.8)"); G = "(()=>{const o=[];T.w.scene.traverse(m=>{const u=m.material?.uniforms?.uGone;if(u&&[...m.geometry.attributes.lC.array].some((q,i)=>i%4===3&&q>1.5))o.push(u.value)});return o})()"; T0 = p.js("T.w.render()||" + G)
+        if T0: p.js("holdfast.setKind('quake',1);holdfast.hold(6,.1)"); T1 = p.js("T.w.render()||" + G); p.js("holdfast.setKind('clear',0);holdfast.S.restore(true);holdfast.hold(.2,.1)"); T2 = p.js("T.w.render()||" + G); ok("lamps on the building go out when it breaks, and come back", not any(T0) and all(T1) and not any(T2), [T0, T1, T2])
         quiet(p, name)
 
 def pace():
