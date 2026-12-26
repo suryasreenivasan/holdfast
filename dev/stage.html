@@ -3,7 +3,7 @@
 // A bare stage for looking at one scene without the page around it: stage.html?scene=house
 import { World } from '../js/world.js'; import { V3, U } from '../js/kit.js';
 const q = new URLSearchParams(location.search), t0 = performance.now(), world = new World(document.getElementById('v')); world.setLevel(+(q.get('level') || 2));
-const T = {}, lap = n => { T[n] = Math.round(performance.now() - t0); }; lap('world'); const { default: build } = await import(`../js/${q.get('scene') || 'house'}.js`), S = build(world); lap('built'); world.scene.add(S.root); world.setPlace(S.place); S.enter?.(); S.show(null); world.weather(.01); lap('sky baked'); await world.r.compileAsync(world.scene, world.cam); lap('compiled'); world.heights();
+const T = {}, lap = n => { T[n] = Math.round(performance.now() - t0); }; lap('world'); const { default: build } = await import(`../js/${q.get('scene') || 'house'}.js`), S = build(world); lap('built'); world.scene.add(S.root); world.setPlace(S.place); S.enter?.(); S.show(null); world.weather(.01); lap('sky baked'); world.r.setRenderTarget(world.lens.main); const made = world.r.compileAsync(world.scene, world.cam); world.r.setRenderTarget(null); await made; lap('compiled'); world.heights();
 const look = (from, at) => { world.cam.position.set(...from); world.cam.lookAt(...at); world.cam.updateMatrixWorld(); }; look(S.home.from, S.home.at);
 // `run` lets time pass without re-baking the light of the sky at every step, then bakes it once
 const bake = world.sky.bake.bind(world.sky), run = (sec, dt = .1) => { world.sky.bake = () => {}; for (let i = 0; i < sec / dt; i++) { world.update(dt); S.update(dt, world.t); } world.sky.bake = bake; bake(world.scene); };

@@ -89,7 +89,7 @@ export class World {
   still() { const f = this.flood, p = this.place; if (f?.visible && f.material.visible && f.userData.lev > .12) return [f.position.y + f.userData.lev, 1, 0]; if (p.sea !== undefined) return [p.sea, 1, p.wetNear ?? .5]; const w = this.now ? this.now.wet * (1 - clamp(this.now.snow * 2)) : 0; return w > .25 && p.wetAt !== undefined ? [p.wetAt, clamp(w * 1.3), p.wetNear ?? .15] : null; }
   render() {
     const r = this.r, E = LEVELS[this.level], off = this.off; r.info.reset(); if (this.scene.matrixWorldAutoUpdate) this.scene.updateMatrixWorld(); this.cam.updateMatrixWorld();
-    const near = this.place.scatter, now = performance.now(); if (near) { near.group.visible = !off.has('plants'); near.update(this.cam, Math.min(.2, (now - (this.seen ?? now)) / 1000), E.plants, this.held); } this.seen = now;
+    const near = this.place.scatter, now = performance.now(); if (near) { near.group.visible = !off.has('plants'); if (near.lamps) near.lamps.visible = !(U.uCut.value > .3 && U.uCutA.value.y < 1); /* not above ground that is cut away */ near.update(this.cam, Math.min(.2, (now - (this.seen ?? now)) / 1000), E.plants, this.held); } this.seen = now;
     // The reflection, the distances and the light in the air take turns, so that no single picture has to wait for all of them: one of four each while the view
     // stands still, and faster while it moves.
     const all = this.held || E.every < 2, moved = !this.view.equals(this.cam.matrixWorld), turn = this.turn = (this.turn + 1) % 4; this.view.copy(this.cam.matrixWorld);

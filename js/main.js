@@ -104,7 +104,7 @@ async function open(n, first) {
     if (fresh) { loading.step(NAMES[n], .35); await pause(); const m = await import(`./${n}.js`); await pause(); scenes[n] = m.default(world); }
     if (S) { if (focus && S.off.has(focus)) S.set(focus, true); S.show(null); S.leave?.(); world.scene.remove(S.root); U.uSway.value.set(0, 0, 0, 0); U.uSway2.value.set(0, 0, 0, 0); U.uCut.value = 0; U.uGlowPart.value = 0; }
     focus = null; world.close = false; S = scenes[n]; id = n; world.scene.add(S.root); world.setPlace(S.place); world.flood = S.flood; world.setWeather(kind, k); S.enter(); S.show(null); world.weather(.016); S.update(.016, world.t);
-    if (fresh) { loading.step('Mixing light and weather', .6); await pause(); const all = []; world.scene.traverse(o => { if (!o.visible) { all.push(o); o.visible = true; } }); world.r.setRenderTarget(world.lens.main); const c = world.r.compileAsync(world.scene, world.cam); world.r.setRenderTarget(null); all.forEach(o => { o.visible = false; }); await c; loading.step('Almost there', .92); await pause(); }
+    if (fresh) { loading.step('Mixing light and weather', .6); await pause(); const all = []; world.scene.traverse(o => { if (!o.visible) { all.push(o); o.visible = true; } }); world.r.setRenderTarget(world.lens.main); const c = world.r.compileAsync(world.scene, world.cam); world.r.setRenderTarget(null); all.forEach(o => { o.visible = false; }); await c; await world.lens.prepare(); loading.step('Almost there', .92); await pause(); }
     world.heights(); world.shade(); goTo(S.home, true); flow.key = null; flow(); draw(); place(0); world.render(); last = 0; loading.done(); say(`${PLACES[id].full}. ${PLACES[id].weather[kind][0]}.`);
   } catch (e) { console.error(e); loading.fail(/import|fetch|module/i.test(String(e)) ? 'Part of the page did not load. Check your connection, then try again.' : 'Something went wrong while drawing. Try again, or try another browser.'); } finally { busy = false; }
 }
@@ -133,7 +133,7 @@ function sized() { if (!world) return; world.resize(); layout(); if (S && home) 
 async function start() {
   loading.step('Checking the sky', .12); await pause(); try { world = new World($('view')); } catch (e) { loading.fail('This page draws in 3D, and WebGL 2 couldn’t start. Turn on hardware acceleration in your browser, or try another one.'); return; }
   $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); loading.fail('The graphics stopped, often because the device ran short of memory. Try again.'); });
-  world.setLevel(touch || innerWidth < 760 ? 3 : 2); world.calm = still.matches; still.addEventListener('change', () => { world.calm = still.matches; });
+  world.setLevel(touch || innerWidth < 760 ? 4 : 3); world.calm = still.matches; still.addEventListener('change', () => { world.calm = still.matches; });
   $('kinds').innerHTML = WEATHER.map(([n, t]) => `<button data-kind="${n}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>${t}</button>`).join('');
   $('kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || busy) return; setKind(b.dataset.kind); draw(); say(`${PLACES[id].weather[kind][0]}. ${PLACES[id].weather[kind][1]}`); });
   $('k').addEventListener('input', e => { k = e.target.value / 100; strength[kind] = k; world.k = k; bar(); cue(); });
@@ -153,7 +153,7 @@ async function start() {
   await open(PLACES[p] ? p : 'bridge', true); if (S && PLACES[id].features[f]) { if (!ids().includes(f)) setKind(PLACES[id].features[f].best); pick(f); goTo(S.views[f], true); }
   requestAnimationFrame(frame); document.body.dataset.ready = 1;
 }
-window.holdfast = { get world() { return world; }, pace, get S() { return S; }, levels: LEVELS.length - 1, cam, open, pick, setKind: (n, v) => { setKind(n, v); draw(); }, toggle, restore, hide, state: () => ({ id, kind, k, focus, level: world.level, bare, film: reel.on }),
+window.holdfast = { get world() { return world; }, pace, get S() { return S; }, levels: LEVELS.length - 1, adapt, cam, open, pick, setKind: (n, v) => { setKind(n, v); draw(); }, toggle, restore, hide, state: () => ({ id, kind, k, focus, level: world.level, bare, film: reel.on }),
   /** For the checks: let `sec` seconds pass at once, then draw one frame and keep still. */
   hold(sec, dt = .1) { shotMode = world.held = true; const b = world.sky.bake; world.sky.bake = () => {}; for (let t = 0; t < sec; t += dt) step(dt); world.sky.bake = b; world.sky.bake(world.scene); place(9); step(.01); moveSpots(); chip(); world.render(); }, free() { shotMode = world.held = false; last = 0; } };
 start();

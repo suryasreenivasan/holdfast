@@ -10,21 +10,21 @@ const G = (con, sat, lo, hi, vig = .08) => ({ con, sat, lo: V3(...lo), hi: V3(..
 export const GRADES = {
   clear: G(1.08, 1.20, [-.004, .000, .012], [.026, .016, .002]), wind: G(1.09, 1.12, [-.004, .003, .014], [.018, .014, .006]), rain: G(1.05, .86, [-.012, .002, .020], [-.004, .006, .014], .14),
   hurricane: G(1.12, .74, [-.014, .008, .014], [-.012, .010, -.004], .32), storm: G(1.14, .82, [-.016, -.004, .034], [-.012, .002, .026], .32), heat: G(1.06, 1.14, [.018, .006, -.012], [.044, .024, -.020], .10),
-  snow: G(1.05, .92, [-.008, .004, .026], [.004, .012, .022], .06), fog: G(1.00, .96, [.004, .008, .018], [.026, .018, .006], .07), quake: G(1.10, .98, [.008, .003, -.004], [.030, .018, -.010], .12),
+  snow: G(1.05, .92, [-.008, .004, .026], [.004, .012, .022], .06), fog: G(1.12, .98, [.004, .008, .018], [.026, .018, .006], .07), quake: G(1.10, .98, [.008, .003, -.004], [.030, .018, -.010], .12),
   tsunami: G(1.09, .88, [-.014, .008, .018], [-.002, .012, .010], .16), flood: G(1.06, .84, [-.004, .008, .008], [.008, .014, .000], .16),
 };
 const blend = (a, b, t) => { for (const k of ['con', 'sat', 'vig']) a[k] = mix(a[k], b[k], t); a.lo.lerp(b.lo, t); a.hi.lerp(b.hi, t); };
 
-const LIGHT = steps => /* glsl */`${NOISE} precision highp sampler2DShadow; varying vec2 q; uniform highp sampler2D tDepth; uniform sampler2DShadow tSh; uniform mat4 mSh,uInv; uniform vec3 uEye,uSunDir,uSunCol,uBank; uniform float uHazeH,uCover,uFar,uSun,uWide,uAirK,uGap,uOpen,uMean; uniform vec2 uDrift;
-uniform vec4 uLp[${LAMPS}]; uniform vec3 uLc[${LAMPS}]; uniform int uLn; uniform float uLamp,uThick;
+const LIGHT = /* glsl */`${NOISE} precision highp sampler2DShadow; varying vec2 q; uniform highp sampler2D tDepth; uniform sampler2DShadow tSh; uniform mat4 mSh,uInv; uniform vec3 uEye,uSunDir,uSunCol,uBank; uniform float uHazeH,uCover,uFar,uSun,uWide,uAirK,uGap,uOpen,uMean; uniform vec2 uDrift;
+uniform vec4 uLp[${LAMPS}]; uniform vec3 uLc[${LAMPS}]; uniform int uLn,uSteps; uniform float uLamp,uThick;
 float dens(float y){ return uThick*exp(-max(y,0.)/uHazeH)+uBank.z/(1.+exp(clamp((y-uBank.x)/uBank.y,-20.,20.))); }
 // Where the sun comes through between the clouds: 1 in a gap. The streaks are lighter and darker than the average of the air, which is already drawn.
 float four(vec2 p){ vec2 a=mod(floor(p),4.),b=mod(a,2.),c=floor(a*.5); return (4.*mod(3.*b.x+2.*b.y,4.)+mod(3.*c.x+2.*c.y,4.)+.5)/16.; }                   // 16 different numbers in every 4 by 4 points
 float gap(vec3 p){ vec2 c=(p.xz+uSunDir.xz/max(uSunDir.y,.2)*(uWide-p.y))/uWide*uGap+uDrift*.9; float n=texture2D(tNoise,c).r; return smoothstep(-.035,.035,uOpen-n); }
 void main(){
   float z=texture2D(tDepth,q).r; vec4 w=uInv*vec4(q*2.-1.,z*2.-1.,1.); vec3 p=w.xyz/w.w,e=p-uEye; float far=length(e); vec3 d=e/far; vec3 sum=vec3(0.); float lit=0.;
-  if(uSun>.01){ float L=min(far,uFar),dt=L/${steps}.,t=dt*four(gl_FragCoord.xy),tr=1.,c=dot(d,uSunDir),ph=.42+.55*pow(max(c*.5+.5,0.),5.)+1.1*pow(max(c,0.),18.),s=0.;
-    for(int i=0;i<${steps};i++){ vec3 a=uEye+d*t; float k=dens(a.y); vec4 h=mSh*vec4(a,1.); float v=1.; if(all(lessThan(abs(h.xyz-.5),vec3(.5)))) v=texture(tSh,vec3(h.xy,h.z-.0006)); v*=gap(a); s+=k*tr*(v-uMean)*dt; tr*=exp(-k*dt); t+=dt; } sum+=uSunCol*uSun*s/(1.+abs(s)*7.)*ph; }
+  if(uSun>.01){ float L=min(far,uFar),dt=L/float(uSteps),t=dt*four(gl_FragCoord.xy),tr=1.,c=dot(d,uSunDir),ph=.42+.55*pow(max(c*.5+.5,0.),5.)+1.1*pow(max(c,0.),18.),s=0.;
+    for(int i=0;i<16;i++){ if(i>=uSteps) break; vec3 a=uEye+d*t; float k=dens(a.y); vec4 h=mSh*vec4(a,1.); float v=1.; if(all(lessThan(abs(h.xyz-.5),vec3(.5)))) v=texture(tSh,vec3(h.xy,h.z-.0006)); v*=gap(a); s+=k*tr*(v-uMean)*dt; tr*=exp(-k*dt); t+=dt; } sum+=uSunCol*uSun*s/(1.+abs(s)*7.)*ph; }
   if(uLamp>.01){ float k=uAirK*uLamp; vec3 fn=normalize(cross(dFdx(p),dFdy(p))); if(dot(fn,d)>0.) fn=-fn; for(int i=0;i<${LAMPS};i++){ if(i>=uLn) break; vec4 o=uLp[i]; vec3 m=uEye-o.xyz; float b=dot(d,m),R=abs(o.w),h=sqrt(max(dot(m,m)-b*b,R*R*.02)),low=o.w>0.?1.:smoothstep(.04,-.10,(uEye.y+d.y*clamp(-b,0.,far)-o.y)/R); sum+=uLc[i]*k*low*R*(atan((far+b)/h)-atan(b/h))/h*.5/(1.+h*h/(R*R)*.7); vec3 g=p-o.xyz; float r2=dot(g,g)/(o.w*o.w); lit+=dot(uLc[i],vec3(.33))*max(0.,1.-r2*.06)/(1.+r2*2.2)*smoothstep(-.15,.5,-dot(fn,g)/max(length(g),.01)); } }
   gl_FragColor=vec4(sum,lit*uLamp); }`;
 
@@ -49,8 +49,8 @@ export class Lens {
     this.now = null; this.steps = 14; this.warm = V3(1, .80, .52); this.inv = new THREE.Matrix4(); this.drew = {};
     const mat = (fragmentShader, uniforms, o = {}) => new THREE.ShaderMaterial({ vertexShader: FULL, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...o }), v = value => ({ value });
     this.lp = Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)); this.lc = Array.from({ length: LAMPS }, () => V3());
-    this.lightU = { tDepth: v(null), tSh: v(null), mSh: v(null), uInv: v(this.inv), uEye: v(V3()), uSun: v(0), uAirK: v(0), uGap: v(.95), uOpen: v(.5), uMean: v(.5), uFar: v(1000), uWide: v(1000), uThick: v(1), uLp: v(this.lp), uLc: v(this.lc), uLn: v(0), uLamp: v(0), ...Object.fromEntries(['tNoise', 'uTime', 'uSunDir', 'uSunCol', 'uBank', 'uHazeH', 'uCover', 'uDrift'].map(k => [k, U[k]])) };
-    this.beams = {}; this.beam = n => this.beams[n] ??= mat(LIGHT(n), this.lightU);
+    this.lightU = { tDepth: v(null), tSh: v(null), mSh: v(null), uInv: v(this.inv), uEye: v(V3()), uSun: v(0), uAirK: v(0), uGap: v(.95), uOpen: v(.5), uMean: v(.5), uFar: v(1000), uWide: v(1000), uThick: v(1), uLp: v(this.lp), uLc: v(this.lc), uLn: v(0), uSteps: v(6), uLamp: v(0), ...Object.fromEntries(['tNoise', 'uTime', 'uSunDir', 'uSunCol', 'uBank', 'uHazeH', 'uCover', 'uDrift'].map(k => [k, U[k]])) };
+    this.beam = mat(LIGHT, this.lightU);
     this.first = mat('varying vec2 q; uniform sampler2D t; uniform vec2 uP; vec3 g(vec2 o){ vec4 c=texture2D(t,q+o*uP); float e=clamp((.7-c.a)/.7,0.,1.); return c.rgb*c.rgb*e*(1.+3.*e); } void main(){ gl_FragColor=vec4((g(vec2(-1.,-1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.))+g(vec2(1.,1.)))*.25,1.); }', { t: v(null), uP: v(new THREE.Vector2()) });
     this.down = mat('varying vec2 q; uniform sampler2D t; uniform vec2 uP; void main(){ vec3 c=texture2D(t,q).rgb*4.; c+=texture2D(t,q+uP).rgb+texture2D(t,q-uP).rgb+texture2D(t,q+vec2(uP.x,-uP.y)).rgb+texture2D(t,q-vec2(uP.x,-uP.y)).rgb; gl_FragColor=vec4(c*.125,1.); }', { t: v(null), uP: v(new THREE.Vector2()) });
     this.soft = mat('varying vec2 q; uniform sampler2D t; uniform vec2 uP; void main(){ gl_FragColor=(texture2D(t,q+uP*vec2(-.5,-.5))+texture2D(t,q+uP*vec2(1.5,-.5))+texture2D(t,q+uP*vec2(-.5,1.5))+texture2D(t,q+uP*vec2(1.5,1.5)))*.25; }', { t: v(null), uP: v(new THREE.Vector2()) });
@@ -62,6 +62,11 @@ export class Lens {
     const W = Math.max(8, Math.floor(w)), H = Math.max(8, Math.floor(h)), key = [W, H, samples].join(); this.end.uniforms.uSharp.value = scale > 1.1 ? 0 : scale > .97 ? .06 : .16; this.end.uniforms.uPix.value.set(1 / W, 1 / H); if (key === this.key) return; this.key = key; this.dispose();
     this.main = shown(new THREE.WebGLRenderTarget(W, H, { samples, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }));
     this.lit = false; [this.rough, this.light] = [0, 1].map(() => new THREE.WebGLRenderTarget(Math.ceil(W / 4), Math.ceil(H / 4), half)); this.end.uniforms.uPl.value.set(1 / this.light.width, 1 / this.light.height); this.chain = []; for (let i = 0, a = W >> 2, b = H >> 2; i < 5 && Math.min(a, b) > 6; i++, a >>= 1, b >>= 1) this.chain.push(new THREE.WebGLRenderTarget(a, b, half));
+  }
+  /** Prepare every step while the page is still loading, so that the first storm does not have to wait for it. */
+  prepare() {
+    const r = this.r, s = new THREE.Scene(), g = this.quad.geometry, job = (list, to) => { s.clear(); list.forEach(m => s.add(new THREE.Mesh(g, m))); r.setRenderTarget(to); const c = r.compileAsync(s, this.cam); r.setRenderTarget(null); return c; };
+    return Promise.all([job([this.beam, this.soft, this.first, this.down, this.up], this.light), job([this.end], null)]);
   }
   dispose() { if (!this.main) return; this.main.depthTexture.dispose(); this.main.dispose(); this.rough.dispose(); this.light.dispose(); this.chain.forEach(t => t.dispose()); }
   /** Colours follow the weather without a jump. */
@@ -79,8 +84,8 @@ export class Lens {
     // light in the air: sunbeams where the sun shines through gaps, a halo around lamps
     const L = this.lightU, { sun, lamp } = this;
     if (this.lit) { if (this.turn) {
-      const s = w.sun.shadow; L.tDepth.value = this.main.depthTexture; L.tSh.value = s.map ? s.map.depthTexture : null; L.mSh.value = s.matrix; this.inv.multiplyMatrices(w.cam.matrixWorld, w.cam.projectionMatrixInverse); L.uEye.value.setFromMatrixPosition(w.cam.matrixWorld); L.uSun.value = L.tSh.value ? sun * mix(8.5, 5, clamp(n.bank * 1.5)) : 0; L.uLamp.value = lamp; const wide = w.place.shadow[3], broken = clamp(1 - Math.abs(n.cover - .5) * 2); L.uAirK.value = .012 + .05 * n.rain + .11 * clamp(n.bank) + .05 * n.snowfall; L.uOpen.value = mix(.56, .455, clamp(n.cover + n.bank * 1.2)); L.uMean.value = clamp(.5 + (L.uOpen.value - .5) * 4, .2, .8); L.uFar.value = wide * 3.6; L.uWide.value = wide * 2.2; L.uThick.value = (.16 + .5 * broken + .25 * n.rain) / L.uFar.value;
-      this.pass(this.beam(this.steps || 6), this.rough); this.soft.uniforms.t.value = this.rough.texture; this.soft.uniforms.uP.value.set(1 / this.rough.width, 1 / this.rough.height); this.pass(this.soft, this.light); }
+      const s = w.sun.shadow; L.tDepth.value = this.main.depthTexture; L.tSh.value = s.map ? s.map.depthTexture : null; L.mSh.value = s.matrix; this.inv.multiplyMatrices(w.cam.matrixWorld, w.cam.projectionMatrixInverse); L.uEye.value.setFromMatrixPosition(w.cam.matrixWorld); L.uSun.value = L.tSh.value ? sun * mix(8.5, 4, clamp(n.bank * 1.5)) : 0; L.uLamp.value = lamp; const wide = w.place.shadow[3], broken = clamp(1 - Math.abs(n.cover - .5) * 2); L.uAirK.value = .012 + .05 * n.rain + .11 * clamp(n.bank) + .05 * n.snowfall; L.uOpen.value = mix(.56, .455, clamp(n.cover + n.bank * 1.2)); L.uMean.value = clamp(.5 + (L.uOpen.value - .5) * 4, .2, .8); L.uFar.value = wide * 3.6; L.uWide.value = wide * 2.2; L.uThick.value = (.16 + .5 * broken + .25 * n.rain) / L.uFar.value;
+      L.uSteps.value = Math.min(16, this.steps || 6); this.pass(this.beam, this.rough); this.soft.uniforms.t.value = this.rough.texture; this.soft.uniforms.uP.value.set(1 / this.rough.width, 1 / this.rough.height); this.pass(this.soft, this.light); }
       E.tLight.value = this.light.texture; E.uLightK.value = 1; d.beams = L.uSun.value > .01; d.lamps = lamp > .01;
     } else E.uLightK.value = 0;
     // glow: only what gives off light, spread by drawing it smaller and smaller and adding it up again
